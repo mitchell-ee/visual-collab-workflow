@@ -32,7 +32,7 @@ ITERATIONS_DIR="$PROJECT_ROOT/product/iterations"
 #
 # Tolerating a context-mesh domain prefix (`payments:STORY-0001`) is free here:
 # `grep -oE "STORY-[0-9]+"` already drops anything left of `STORY-`. Kept
-# deliberately, and covered by a test, so a later refactor doesn't lose it.
+# deliberately -- a later refactor that anchors the pattern would lose it.
 #
 # Widths are mixed on purpose: 0.5.x wrote STORY-001 and 0.6.0 writes STORY-0001,
 # and an unmigrated project has both. `sort -n` compares numerically, so 45 and
@@ -45,19 +45,50 @@ highest_from_stdin() {
         tail -1
 }
 
-HIGHEST=""
+BACKLOG="$PROJECT_ROOT/product/backlog.md"
 
-if [[ -d "$ITERATIONS_DIR" ]]; then
-    HIGHEST=$(grep -rh "Story ID.*STORY-" "$ITERATIONS_DIR"/*/stories/*.md 2>/dev/null | \
-        highest_from_stdin)
-fi
-
-if [[ -z "$HIGHEST" ]]; then
-    # Also check backlog as a fallback
-    BACKLOG="$PROJECT_ROOT/product/backlog.md"
-    if [[ -f "$BACKLOG" ]]; then
-        HIGHEST=$(highest_from_stdin < "$BACKLOG" 2>/dev/null)
+# Scan BOTH sources and take the max, rather than using the backlog only when the
+# story scan comes up empty.
+#
+# The pre-0.7.3 version scanned story files for the PROSE line (`**Story ID**:
+# STORY-0001`), which only the build-story template emits. Research and ops
+# stories write `**ID**:` or omit the line entirely -- every one of them carries a
+# correct `id:` in frontmatter, which was never read. Observed in a project with
+# STORY-0001..STORY-0025: the script returned 17, exactly the count of files with
+# the prose line, so the next story would have collided with an existing one.
+#
+# The backlog fallback did not catch it, because that branch fired only on EMPTY
+# output and here the scan returned a plausible-but-wrong number. A wrong answer
+# is more dangerous than no answer when the contract is "never reuse an ID", so
+# both sources are unioned and the max wins -- no single incomplete source can
+# under-report.
+#
+# Frontmatter `id:` is authoritative. The prose line is a duplicate copy, and
+# tooling reading the duplicate is precisely the bug being fixed; a story file
+# whose frontmatter lacks `id:` is malformed and is reported below.
+collect_ids() {
+    if [[ -d "$ITERATIONS_DIR" ]]; then
+        grep -rhE "^id:[[:space:]]*([a-z0-9][a-z0-9-]*:)?STORY-[0-9]+" \
+            "$ITERATIONS_DIR"/*/stories/*.md 2>/dev/null || true
     fi
+    if [[ -f "$BACKLOG" ]]; then
+        grep -h "STORY-" "$BACKLOG" 2>/dev/null || true
+    fi
+}
+
+# `|| true` guards the pipeline: grep exits 1 on no-match and `set -e` is active.
+HIGHEST=$(collect_ids | highest_from_stdin || true)
+
+# A story file with no frontmatter `id:` is invisible to the scan above and could
+# be holding the real maximum. Warn on stderr so the number on stdout stays
+# machine-readable for the caller.
+if [[ -d "$ITERATIONS_DIR" ]]; then
+    for f in "$ITERATIONS_DIR"/*/stories/*.md; do
+        [[ -f "$f" ]] || continue
+        if ! grep -qE "^id:[[:space:]]*([a-z0-9][a-z0-9-]*:)?STORY-[0-9]+" "$f"; then
+            echo "WARNING: no frontmatter 'id: STORY-NNNN' in $f -- not counted" >&2
+        fi
+    done
 fi
 
 if [[ -z "$HIGHEST" ]]; then
