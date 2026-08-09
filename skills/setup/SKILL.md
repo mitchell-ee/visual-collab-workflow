@@ -179,7 +179,7 @@ setup. It is not the thing that selects migrations.
 | `0.6.0-context-collapse.md` | prose | `product/context/` exists | — |
 | `0.6.0-sidecar-rekey.sh` | script | any 2-digit ref-id (`OPP-01`) in `product/` files or dir names | — |
 | `0.7.0-persona-frontmatter.md` | prose | a `product/personas/*.md` lacks `type`/`slug`/`name` | `0.6.0-context-collapse.md` |
-| `0.7.0-priority-p0p3.sh` | script | any `Priority:`/`priority:` field uses Critical/High/Medium/Low | — |
+| `0.7.0-priority-p0p3.sh` | script | any `Priority:`/`priority:` field, or any table cell under a `Priority`/`Pri` header, uses Critical/High/Medium/Low | — |
 
 *(Filenames in the first column are relative to `<plugin>/skills/setup/migrations/`; the paths in
 "Applies when" are project data, relative to `<root>`. This table grows as migrations are added. A
@@ -224,6 +224,7 @@ migration the PM declined — must not be able to certify a project as current.
 | Artifact IDs | no 2-digit ref-ids (`OPP-01`, `STORY-07`) remain in `product/` files or filenames |
 | Miro sidecars | every `miro-metadata.json` keys `nodes`/`connectors` with the same width as the repo's ref-ids |
 | Priority fields | every `Priority:` / `priority:` field uses the current scale |
+| Priority table cells | no table column headed `Priority`/`Pri` holds `Critical`/`High`/`Medium`/`Low`. Check the column by **header name**, not position, so `Importance`/`Confidence`/`Impact` columns carrying the same words are not false positives |
 
 Skip a check when the project has none of that artifact type — a project with no boards has no
 sidecars to validate. Skipping is not failing.

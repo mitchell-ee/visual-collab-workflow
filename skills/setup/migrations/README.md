@@ -78,8 +78,9 @@ setup"), never the selector.
 
 That works only because guards key on **data shape**, not on version numbers:
 
-- The priority migration matches `Critical|High|Medium|Low` in a priority field. After it runs,
-  the fields say `P0..P3`, which is not in its input alphabet — so a second run matches nothing.
+- The priority migration matches `Critical|High|Medium|Low` in a priority field, or in the table
+  column whose *header* names priority. After it runs, both say `P0..P3`, which is not in its
+  input alphabet — so a second run matches nothing.
 - The sidecar rekey matches keys with **exactly two digits**. Once widened to four, the pattern
   no longer matches. A project migrated by hand is already at the fixed point and the script
   correctly does nothing.
