@@ -86,7 +86,7 @@ A worker agent cannot pause mid-run for PM approval — its only output is a fin
 2. *Main thread, between turns:* PM walks the diff, resolves flags, signals "go" with a structured `approvals` block.
 3. **Call 2 (accept):** the router skill is re-entered with the diff path + approvals; the main thread spawns `board-writer` to apply the diff and run the skill's accept-mode repo writes.
 
-This pattern is documented identically in `discovery` SKILL.md, `story-shaping` SKILL.md, and `workshop-facilitator` SKILL.md Rule §3. `prototyping` does not own absorb (its surface is human-mediated), so it does not run this split.
+This pattern is documented identically in `discovery` SKILL.md, `story-shaping` SKILL.md, and `workshop-facilitator` SKILL.md Rule §3. `prototyping` does not run this split: `claude-design` reads its surface back over MCP, but the result is a file import the PM reviews inline, not a board-scale diff with flags to resolve between two calls.
 
 ### When to invoke a skill bare vs. through a router skill
 

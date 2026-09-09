@@ -11,7 +11,7 @@ These are instructions loaded into the main thread's context. The main thread fo
 
 ## Surfaces
 
-- **Primary: Claude Design** (`claude-design` skill). Feature prototypes on claude.ai/design, briefed from the repo and imported back. Ingests the product's design system as a linked reference, when it has one. Handoff via CD's "Handoff to Claude Code" or zip download.
+- **Primary: Claude Design** (`claude-design` skill). Feature prototypes on claude.ai/design, briefed from the repo and imported back over the `mcp__claude-design__*` tools. Binds the product's design system at project creation, when it has one. Falls back to CD's "Handoff to Claude Code" or zip download where those tools are unavailable.
 - **Prerequisite, not a prototyping surface: `/design-sync`** (built-in Claude Code skill, not in this repo). Publishes the *design system itself* to a claude.ai/design design-system project via the `DesignSync` tool. Run it from the design-system repo before briefing if the library has changed. Neither skill below reimplements it.
 - **Stretch: Magic Patterns** (`magic-patterns` skill). Programmatic / API-driven specialty tool. Used only as second-path comparison to demonstrate the pattern generalizes across surfaces. Do not invoke unless explicitly asked for the comparison run.
 
@@ -44,7 +44,7 @@ The prototype loop is a requirement-surfacing activity like story-mapping — it
 
 ## Worker spawns
 
-None. The feature-prototype loop is human-mediated rather than MCP-driven; the `claude-design` and `magic-patterns` skills run inline in the main thread's context. There is no Miro round-trip and no transcript-scale ingestion that warrants backgrounded workers.
+None. The `claude-design` and `magic-patterns` skills run inline in the main thread's context. The feature-prototype loop is MCP-driven, but its calls are few and sequential — create a project, write a brief, read files back — with no transcript-scale ingestion and no board-diffing pass that would warrant a backgrounded worker.
 
 ## Phase routing table
 
@@ -64,7 +64,7 @@ None. The feature-prototype loop is human-mediated rather than MCP-driven; the `
 4. **Ingest before re-briefing.** If the surface has produced output that hasn't been absorbed, ingest first so the next brief reflects the converged state.
 5. **Magic Patterns only on explicit request.** It exists as comparison evidence for the "lowest-level capable tool" point; it is not part of the default loop.
 6. **Preconditions are caller-passed.** Iteration slug, target screen list, chosen surface, and any human-in-the-loop choices must be resolved before following this skill. If a required precondition is missing, ask the PM the specific question rather than guessing defaults.
-7. **Surface skills run inline; no worker delegation.** `claude-design` and `magic-patterns` are skills invoked directly by the main thread — there is no equivalent of `board-builder` here, because the feature-prototype loop is human-mediated rather than MCP-driven.
+7. **Surface skills run inline; no worker delegation.** `claude-design` and `magic-patterns` are skills invoked directly by the main thread — there is no equivalent of `board-builder` here, because the prototyping loop's tool calls are few and sequential rather than a bulk board diff.
 8. **Never hand-roll design-system publishing.** Building, converting, validating, or uploading a component library to claude.ai/design belongs to `/design-sync`. If prototyping work stalls because the design-system project is missing or stale, run that skill from the design-system repo — do not improvise the upload from here.
 
 ## Handoff payload
@@ -86,7 +86,7 @@ No `boards.*` fields apply (no Miro board behind this surface).
 - Story writing or AC refinement — hand off to `story-shaping`.
 - Discovery work — hand off to `discovery`.
 - **Design-system publishing — route to `/design-sync`,** not to anything here.
-- Programmatic interaction with the *feature-prototype* loop beyond what the skill does. That handoff stays human-mediated, even though design-system publishing is now tool-driven.
+- Judging the design. `claude-design` drives the file round-trip programmatically, but whether a screen works is the PM's call — made by opening the project, not by a tool call.
 - Improvised UI when the design system's coverage is unclear — ask before deviating from the design system.
 
 ## Related resources

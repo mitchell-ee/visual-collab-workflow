@@ -41,4 +41,4 @@ The `workshop-facilitator` agent should refuse Magic Patterns prototyping reques
 
 ## Related skills
 
-- `claude-design` — primary prototyping surface; same four-piece pattern, browser-driven instead of API-driven.
+- `claude-design` — primary prototyping surface; same four-piece pattern, MCP-driven rather than REST-API-driven.
