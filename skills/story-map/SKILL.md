@@ -59,7 +59,7 @@ Two layers, distinguishable by shape:
 | Release horizon | Thin rectangle (`total_width × 12`, `#222222`) | n/a | Horizontal line separating NOW / NEXT / LATER, spanning the full map width. Three per map (NOW/NEXT, NEXT/LATER, LATER end). |
 | Swim-lane label | Text, bold, `font_size 72` | n/a | One per slice (NOW, NEXT, LATER), placed to the left of the map and vertically centered in the lane. NOW label is the left-edge bounds landmark. |
 | **Opportunity** (Torres-unified: problem / pain / need / desire) | Rounded rectangle | n/a | **Dormant** by design. An opportunity relates to an *outcome* (the OST's job), not an *activity* — nothing renders, classifies, or forwards opportunities on the story map today. Kept as a spec placeholder for the future cross-board linkage release. |
-| **Assumption** | Rounded rectangle | Miro `light_green` | Things we're treating as true but haven't verified. Placed **beside the story it questions**, not in a band. Absorb detects and surfaces these as informational `ASSUMPTION_CAPTURED` notices — no forward, no linkage today. Disambiguated from a `light_green` `refactor` sticky by **shape**. A risk is one of these, never a story — see `story-management` on `type:`. |
+| **Assumption** | Rounded rectangle | Miro `light_green` | Things we're treating as true but haven't verified. Placed **beside the story or activity it questions** (`relates_to:`), not in a band. Absorb proposes new ones as canonical `ASSUMPTION-{NNNN}` files in `product/assumptions/`. Disambiguated from a `light_green` `refactor` sticky by **shape**. A risk is one of these, never a story — see "Assumptions on the story map". |
 | Persona legend | Rectangle shape with HTML content | `#f5f5f5` | One shape (not a frame, not stacked text items) right of the map, text at `size 24`. HTML `<p>` per persona, `<strong>`-wrapped emoji + slug. Right-edge bounds landmark. |
 | Shape legend | Heading text + 3 copyable sample shapes | sample fills | Below the persona legend. Real copyable samples — a `light_yellow` story sticky, a `dark_blue` activity sticky, a `light_green` assumption rounded rectangle — each labelled in its own content. Off-map chrome; recorded in the sidecar so absorb doesn't misread the samples as orphans. |
 | Iteration title | Text, bold, `font_size 96` | n/a | Top of the board, above the activity headers. Content is `{iteration title} — Story Map`. Top-edge bounds landmark. |
@@ -89,10 +89,10 @@ A story or activity may name **more than one persona** (`personas` is a list). R
 
 Push repo → Miro. Follow `<skill>/reference/create-story-map.md` end-to-end.
 
-**Inputs:** iteration slug. All stories under `product/iterations/{iteration-slug}/stories/`, the backbone from `story-maps/activities/*.md` (one file per activity, ordered by `Order`), the persona legend derived from `product/personas/*.md`, plus an optional `assumptions.md` file (or whatever the iteration uses). An `opportunities.md` file, if present, is ignored — opportunities on the story map are dormant.
+**Inputs:** iteration slug. All stories under `product/iterations/{iteration-slug}/stories/`, the backbone from `story-maps/activities/*.md` (one file per activity, ordered by `Order`), the persona legend derived from `product/personas/*.md`, plus the canonical assumption files at `product/assumptions/assumption-*.md`, of which only those carrying a `relates_to:` naming a story or activity on this map are rendered. An `opportunities.md` file, if present, is ignored — opportunities on the story map are dormant.
 
 **Outputs:**
-- A new Miro board named per the convention above with the iteration title (top-edge landmark), activity headers, story stickies (persona-prefixed), assumption rounded rectangles placed beside their related stories, NOW/NEXT/LATER release horizons + swim-lane labels, and a persona legend rectangle (right-edge landmark).
+- A new Miro board named per the convention above with the iteration title (top-edge landmark), activity headers, story stickies (persona-prefixed), assumption rounded rectangles placed beside the story or activity they question, NOW/NEXT/LATER release horizons + swim-lane labels, and a persona legend rectangle (right-edge landmark).
 - `story-maps/activities/activity-{NNNN}-{slug}.md` files, if the iteration has none yet — activity files are a prerequisite the same way stories are. Create mode derives the backbone **from the flow** and writes the files (with PM approval) before rendering; see "Deriving a backbone".
 - `product/iterations/{iteration-slug}/story-maps/miro-metadata.json` sidecar recording every Miro item ID.
 - A summary to the user with the board URL.
@@ -110,7 +110,7 @@ Push repo → Miro, preserving the existing board.
    - **Removed** story → update the sticky color to gray and prepend "(Removed)" to the content. Do NOT delete from Miro.
    - **Changed** priority → reposition to the new swim lane.
    - **Changed** title / type / persona → update content or color.
-   - **Added** assumption → create a `light_green` rounded rectangle beside its related story. (Opportunities are dormant — not rendered.)
+   - **Added** assumption → create a `light_green` rounded rectangle beside the story or activity its `relates_to:` names. (Opportunities are dormant — not rendered.)
    - **Added / renamed** activity (a new `activities/*.md` file, or a title change in an existing one) → create or re-content the dark_blue header sticky, recompute spans, and update the sidecar entry keyed by `activity_ref`.
 4. Save `last_synced_at` in the sidecar.
 
@@ -120,10 +120,10 @@ Refresh also **re-canonicalizes** any sticky a human has touched on the board: t
 
 Pull Miro → repo. This is the green-field capability at the center of the round-trip. Two passes, run in order.
 
-**Inputs:** iteration slug. Operates against the sidecar at `story-maps/miro-metadata.json`. New stories surfaced by absorb get added to the iteration's `stories/` directory after PM approval. New assumptions surfaced by absorb are **detected and surfaced** as informational `ASSUMPTION_CAPTURED` notices recorded in the sidecar — not forwarded, not absorbed, no repo write (cross-board linkage is a later release).
+**Inputs:** iteration slug. Operates against the sidecar at `story-maps/miro-metadata.json`. New stories surfaced by absorb get added to the iteration's `stories/` directory after PM approval. New assumptions surfaced by absorb are **proposed as real `ASSUMPTION-{NNNN}` files** at `product/assumptions/`, the canonical store owned by `assumption-map` — accept/edit/reject like any other proposal. See "Assumptions on the story map".
 
 - **Structural diff pass** — see `<skill>/reference/read-board-state.md`. Classifies every board item against the sidecar; produces a structured list of moves, adds, removes, content changes. No interpretation.
-- **Semantic interpretation pass** — see `<skill>/reference/interpret-changes.md`. Takes the structural diff and reasons about what the human edits *mean* (new story, rescope, backbone promotion, deprecation), and surfaces captured assumptions informationally. Always proposes; the PM decides.
+- **Semantic interpretation pass** — see `<skill>/reference/interpret-changes.md`. Takes the structural diff and reasons about what the human edits *mean* (new story, rescope, backbone promotion, deprecation), and proposes assumptions surfaced during mapping as canonical assumption files. Always proposes; the PM decides.
 
 This two-pass split maps to established practice in tree-diff theory — see graphtage and Diff/TS for prior art on the structural-vs-semantic distinction.
 
@@ -136,13 +136,13 @@ This two-pass split maps to established practice in tree-diff theory — see gra
    - Known item, content changed → flag for review (repo keeps source-of-truth, but note the change)
    - Known item, recolored (new fill color) → story `Type` reclassification, deterministic structural proposal
    - New sticky with no sidecar record → candidate new story
-   - New rounded rectangle with Miro `light_green` fill → orphan assumption (classified by shape + color, anywhere on the map) → surfaced informationally
+   - New rounded rectangle with Miro `light_green` fill → orphan assumption (classified by shape + color, anywhere on the map) → proposed as an `ASSUMPTION-{NNNN}` file
    - Missing item (in sidecar, not on board) → warn, keep repo unchanged
 3. **Semantic interpretation pass:** for each candidate, run the interpretation prompt in `<skill>/reference/interpret-changes.md` to decide:
    - New story? Suggest ID, activity, priority, draft title, persona prefix.
    - New activity column? Propose a new `activities/activity-{NNNN}-{slug}.md` (backbone extension — parallel to a new story).
    - Re-slicing of releases? Propose the new slice boundaries.
-   - New assumption? Surface it as an informational `ASSUMPTION_CAPTURED` notice with its `nearest_story` — no forward, no proposal, no repo write (cross-board linkage deferred).
+   - New assumption? Propose `product/assumptions/assumption-{NNNN}-{slug}.md`, resolving its parent `solution:` first and asking the PM when it is ambiguous.
 4. **Propose, don't apply.** Present every proposed repo change to the user for approval. On approval, write new story markdown files, update existing ones, and update the sidecar.
 
 **Important:** absorb mode NEVER deletes repo files without explicit approval. A sticky removed from the board is a warning, not a cascade.
@@ -257,6 +257,51 @@ note naming the others it covers.
 A story can legitimately span activities, so this is a **prompt, not a rule**. If the PM confirms
 the size is right, leave it. (A dedicated spanning shape is undecided; the prompt matters more.)
 
+## Assumptions on the story map
+
+An assumption is a **shared object** between the story map and the assumption map — not a story
+type. It has no acceptance criteria, no size and nothing to build; it has a hypothesis, a test
+method and a result. Never create a story to hold a risk, and never give a story a `Risk` type
+(0.8.0 removed that value from the `type` vocabulary — see `story-management`).
+
+The canonical object is `ASSUMPTION-{NNNN}` at `product/assumptions/assumption-{NNNN}-{slug}.md`,
+owned by `assumption-map` and product-scope, so it is already addressable from any iteration's
+artifacts without moving anything. The seam is the ref-id, exactly as with `epic:` and
+`prototype_refs:`.
+
+**The solution is the scope-holder.** Every assumption carries `solution: SOL-{NNNN}`, and the
+assumption map for that solution shows the complete set. The story map shows a **partial view**:
+
+| | Assumption map | Story map |
+|---|---|---|
+| Shows | Every assumption with `solution: SOL-{NNNN}` | Only those whose `relates_to:` names an object on this map |
+| Scope | One solution | One iteration, which may span solutions |
+| Layout | Importance × evidence 2×2 | Beside the story or activity questioned |
+| Role | The instrument for deciding what to test first | Where assumptions surface while walking the backbone |
+
+`relates_to:` is a **render instruction, not ownership**. Its absence is the normal case and means
+"tracked on the assumption map, not shown here" — not an error. Ownership is `solution:`, and it
+does not change because a sticky moved.
+
+**Both directions work:**
+
+- **Render.** An assumption with `relates_to: STORY-{NNNN}` draws beside that story's sticky; with
+  `relates_to: ACTIVITY-{NNNN}` it draws under that activity header. Backbone-level risks are
+  common — "we're assuming the operator already has an account" is about the step, not any one
+  story — and forcing those onto a nearby story misattributes them.
+- **Create.** A new green rounded rectangle drawn during a review becomes a proposed
+  `ASSUMPTION-{NNNN}` file, with its parent solution resolved first. This is the more valuable
+  direction: story mapping is one of the moments risks actually surface, and before this the
+  observation had nowhere to go except a story pretending to be buildable work.
+
+Absorb's write to `product/assumptions/` is this skill's **one deliberate exception** to writing
+only inside `product/iterations/{iteration-slug}/`. It is PM-approved, it creates rather than
+edits, and it puts a shared object in the store both artifacts read — the alternative, an
+iteration-local copy, is invisible to the assumption map, which defeats the point.
+
+**Allocate ids with `${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`.**
+Two skills mint `ASSUMPTION-{NNNN}`; a hand-counted id collides.
+
 ## Persona legend
 
 The persona legend (slug · emoji · display name) is product-level, not per-iteration, and is
@@ -290,7 +335,7 @@ a story names a persona with no matching file, warn and offer to create
 
 ## Sidecar format
 
-One sidecar per iteration at `product/iterations/{iteration-slug}/story-maps/miro-metadata.json`. The sidecar is a **pure index** — board identity, layout constants, bounds, and per-object entries that reference `.md` files by ref-id, same shape as the OST and assumption-map sidecars. It stores Miro item IDs for every board element: title, activity headers (each with its `activity_ref` → `activities/*.md`, plus rendered `span_left` / `span_width`), release horizons, swim-lane labels, persona legend, shape legend, each story sticky (`story_id` → `stories/*.md`, plus rendered position / lane / color and the `sticky_short_title`, a render-time choice that is not reverse-derivable), and each assumption (with its `nearest_story`). The `opportunities` array stays empty — opportunities are dormant. Also captures the layout band table, the `subcolumn_pitch` / `rows_per_lane` grid constants, and the landmark-relative `bounds` block so absorb mode can read the canonical map area without hard-coded coordinates.
+One sidecar per iteration at `product/iterations/{iteration-slug}/story-maps/miro-metadata.json`. The sidecar is a **pure index** — board identity, layout constants, bounds, and per-object entries that reference `.md` files by ref-id, same shape as the OST and assumption-map sidecars. It stores Miro item IDs for every board element: title, activity headers (each with its `activity_ref` → `activities/*.md`, plus rendered `span_left` / `span_width`), release horizons, swim-lane labels, persona legend, shape legend, each story sticky (`story_id` → `stories/*.md`, plus rendered position / lane / color and the `sticky_short_title`, a render-time choice that is not reverse-derivable), and each assumption (with its `assumption_ref` → `product/assumptions/*.md`, its `relates_to`, and the geometric `nearest_story`). The `opportunities` array stays empty — opportunities are dormant. Also captures the layout band table, the `subcolumn_pitch` / `rows_per_lane` grid constants, and the landmark-relative `bounds` block so absorb mode can read the canonical map area without hard-coded coordinates.
 
 No authoritative *content* is duplicated into the sidecar: backbone order and activity names live in the activity files; the persona legend is derived from `product/personas/*.md`. (Earlier sidecars carried standalone `backbone` / `personas` blocks — those are gone; anything position- or render-shaped in the sidecar is derived state, re-derivable from board geometry on absorb.)
 
@@ -316,8 +361,11 @@ See `<skill>/reference/create-story-map.md` for the full coordinate specificatio
 - Persona file with no `emoji` → render its stories with no prefix; do not substitute a placeholder.
 - Sidecar missing but board referenced → offer to rebuild the sidecar by matching sticky content to story IDs.
 - Two stories with the same ID → refuse to sync, ask the user to resolve.
+- Assumption `relates_to:` names an id not on this map → skip that assumption, and list the skipped refs at the end. A dangling ref usually means the story or activity was deleted; do not guess a replacement.
+- Assumption file with prose headers instead of frontmatter → do not attempt to parse it. Point the PM at `0.9.0-assumption-frontmatter.sh`; a half-parsed assumption renders in the wrong quadrant on its assumption map.
+- New assumption drawn on the map whose parent solution cannot be resolved → ask the PM which solution owns it. Never write the file without `solution:` — it would render on no assumption map at all.
 
 ## Related skills
 
 - `opportunity-tree` — same round-trip pattern, tree topology. Story-map ↔ OST linkage is **deferred** — opportunities on the story map are dormant; the OST owns opportunities.
-- `assumption-map` — Torres assumption-mapping. Assumptions surfaced on a story map are **captured and surfaced informationally** for the PM to route by hand; absorb does not forward them to the assumption-map or OST today (cross-board linkage is a later release).
+- `assumption-map` — Torres assumption-mapping, and the owner of the `ASSUMPTION-{NNNN}` object. Assumptions are **shared objects** between the two artifacts: the assumption map holds the complete set for a solution, the story map renders the subset carrying `relates_to:` and proposes new ones surfaced during mapping. See "Assumptions on the story map".

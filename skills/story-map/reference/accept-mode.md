@@ -227,18 +227,39 @@ propose-only mode.
 > `SKILL.md` refresh-mode rules. Even then it never deletes the file.
 > `missing` is inert in accept mode.
 
-### 3.4 Informational notices — sidecar-only
+### 3.4 New assumption — write the canonical file
 
-An `ASSUMPTION_CAPTURED` notice (a `light_green` rounded rectangle with
-no sidecar record) carries no accept/edit/reject. On a sidecar refresh
-accept mode records the assumption under `items.assumptions` with its
-`nearest_story` and content — "seen, surfaced" — so it isn't
-re-surfaced. No story file is written; no forward happens (cross-board
-linkage is deferred by design). This is part of the
-normal sidecar finalize, not a PM-approved write.
+A `NEW ASSUMPTION` proposal (a `light_green` rounded rectangle with no
+sidecar record) is a normal accept/edit/reject proposal — see
+`interpret-changes.md` Task F for how it is composed and how the parent
+solution is resolved.
 
-> Deferred: `ASSUMPTION_CAPTURED` is not among the supported types in
-> §5. Listed here so the contract is complete.
+On accept:
+
+1. **Allocate the id** by running
+   `${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`
+   **at write time**, not from the number shown in the proposal. Both this
+   skill and `assumption-map` mint `ASSUMPTION-{NNNN}`, so an id captured
+   when the proposal was drafted may already be taken.
+2. **Write** `product/assumptions/assumption-{NNNN}-{slug}.md` in the
+   format `assumption-map` SKILL.md defines — frontmatter with `id`,
+   `title`, `solution`, `type`, `importance`, `evidence`, `result:
+   Pending`, plus `relates_to` naming the story or activity the sticky
+   sits against. `Hypothesis`, `Method` and `Success criterion` are
+   written as empty sections; `assumption-map` scaffolds the latter two
+   when the assumption reaches the "test first" quadrant.
+3. **Record** the sticky in the sidecar under `items.assumptions` with
+   its `assumption_ref`, `relates_to` and `nearest_story`.
+
+**This is the one write outside `product/iterations/{iteration-slug}/`.**
+It is deliberate and PM-approved: the assumption is a shared object, and
+the canonical store is the only place the assumption map can see it. It
+**creates** a file and never edits an existing one — an assumption whose
+content changed on the board is Task G, a separate proposal against the
+existing file.
+
+On reject, record the Miro id in the sidecar as seen-and-declined so the
+next absorb does not re-surface it. No file is written.
 
 ### 3.5 Sidecar finalization
 
@@ -393,8 +414,12 @@ write:
   one accept.
 - **`moved_and_changed` compound accept** — applying a Priority, a Type,
   and a CONTENT_UPDATE proposal to one story file in a single accept.
-- **`ASSUMPTION_CAPTURED` sidecar write** — recording an assumption
-  under `items.assumptions` (§3.4).
+- **`NEW ASSUMPTION`** (Task F) — writes
+  `product/assumptions/assumption-{NNNN}-{slug}.md` *and* an
+  `items.assumptions` sidecar entry in one accept (§3.4). The only
+  supported type that writes outside the iteration directory.
+- **`ASSUMPTION_UPDATED`** (Task G) — rewrites `relates_to:` or `title:`
+  on an existing assumption file after the PM moved or edited its sticky.
 - **`## Removed` gray-out** — the explicit-approval deprecation path
   (§3.3 deferred note).
 

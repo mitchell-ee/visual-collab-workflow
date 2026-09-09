@@ -182,6 +182,8 @@ setup. It is not the thing that selects migrations.
 | `0.7.0-priority-p0p3.sh` | script | any `Priority:`/`priority:` field, or any table cell under a `Priority`/`Pri` header, uses Critical/High/Medium/Low | — |
 | `0.8.0-story-frontmatter.sh` | script | any `stories/story-*.md` or `story-maps/activities/activity-*.md` has no frontmatter (metadata in `**Field**:` prose headers) | — |
 | `0.8.0-story-frontmatter.md` | prose | a story lacks `type`/`assignee`/`size`, a story is typed `Risk`, `backlog.md` uses the pre-0.8.0 columns, or a second backlog file exists | `0.8.0-story-frontmatter.sh` |
+| `0.9.0-assumption-frontmatter.sh` | script | any `product/assumptions/assumption-*.md` has no frontmatter (metadata in `**Field**:` prose headers) | — |
+| `0.9.0-assumption-frontmatter.md` | prose | an assumption lacks `solution:`, or a risk is still filed as a story | `0.9.0-assumption-frontmatter.sh` |
 
 *(Filenames in the first column are relative to `<plugin>/skills/setup/migrations/`; the paths in
 "Applies when" are project data, relative to `<root>`. This table grows as migrations are added. A
@@ -234,6 +236,11 @@ migration the PM declined — must not be able to certify a project as current.
 | Field duplication | no story restates `id`/`priority`/`status`/`type`/`size`/`iteration` as a `**Field**:` prose header *below* its frontmatter. A second copy is the one that rots |
 | One backlog | no second backlog file (`product/research-backlog.md` or similar). Research is `type: spike` in the single backlog |
 | Backlog holds no detail | no `backlog.md` row carries acceptance criteria or a prose description block. The template says *"full story details live in the story files"*; a self-contained item in the index is a story that was never written |
+| Assumption frontmatter | every `product/assumptions/assumption-*.md` starts with `---` and carries its metadata as frontmatter, not `**Field**:` prose headers. Two skills machine-read these files from 0.9.0 on |
+| Assumption parent solution | every assumption has a non-empty `solution:` naming a real `SOL-{NNNN}`. An assumption with no parent renders on **no** assumption map and is silently lost — this is the check that catches it |
+| Assumption type vocabulary | every assumption `type:` is one of `desirability`/`viability`/`feasibility`/`usability`/`ethical`, lowercase. `type:` drives sticky colour, so an unrecognised value renders wrong rather than failing loudly |
+| `relates_to` resolves | every assumption `relates_to:` names a `STORY-{NNNN}` or `ACTIVITY-{NNNN}` that exists. A **missing** `relates_to:` is correct and must not fail — it means "assumption map only", the normal case. A dangling one means the story or activity was deleted |
+| Risks are not stories | no story file's body reads as a bare hypothesis with no acceptance criteria and no size. Combined with the retired-`Risk`-type check above, this catches a risk that was filed as a story before 0.9.0 |
 
 **Three storage patterns at once is the shape to watch for.** A drifting backlog holds reference
 rows, self-contained prose items, *and* a separate file — each added by someone solving a real
@@ -241,9 +248,10 @@ problem locally. The checks above catch each one; report them together so the PM
 rather than three unrelated nags.
 
 **Some of these need the PM, not a script.** Index/frontmatter divergence has a mechanical fix
-(the story wins), but deciding a `type` for a retired `Infrastructure` value, or whether a `Risk`
-story is really an assumption, is judgment — that is why `0.8.0-story-frontmatter.md` exists.
-A check that fails for a judgment reason is a **stop**, not a defect to work around.
+(the story wins), but deciding a `type` for a retired `Infrastructure` value, whether a `Risk`
+story is really an assumption, or which solution owns a parentless assumption, is judgment — that
+is why `0.8.0-story-frontmatter.md` and `0.9.0-assumption-frontmatter.md` exist. A check that
+fails for a judgment reason is a **stop**, not a defect to work around.
 
 Skip a check when the project has none of that artifact type — a project with no boards has no
 sidecars to validate. Skipping is not failing.

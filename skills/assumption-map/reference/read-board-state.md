@@ -7,7 +7,7 @@ Mirrors `story-map/reference/read-board-state.md` and `opportunity-tree/referenc
 ## Inputs
 
 - `product/assumption-maps/SOL-{NNNN}-{slug}/miro-metadata.json` — sidecar with recorded item IDs (chrome + stickies blocks).
-- Assumption files under `product/assumptions/assumption-*.md` filtered by `Parent Solution: SOL-{NNNN}`.
+- Assumption files under `product/assumptions/assumption-*.md` filtered by `solution: SOL-{NNNN}` frontmatter.
 - Live Miro board, read via `mcp__miro-official__layout_read`.
 
 ## Step 1: Load the sidecar

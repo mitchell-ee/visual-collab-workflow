@@ -13,7 +13,7 @@ Read from `product/iterations/{iteration-slug}/` (plus the product-level persona
 3. **`product/personas/*.md`** — one file per persona; `slug`, `name`, and optional `emoji` from each one's frontmatter build the persona legend rectangle and resolve emoji prefixes.
 4. **`stories/story-{NNNN}-{slug}.md`** — all story files. Each contains header metadata:
    - `Story ID`, `Priority`, `Status`, `Personas`, `Labels`, optional `Type`
-5. **Optional** `assumptions.md` (or whatever the iteration uses) — surfaces assumption items to render as `light_green` rounded rectangles placed *beside the story each assumption questions* (by design — no separate discovery band). If absent, skip. Opportunities on the story map are **dormant**: even if a source file exists, nothing renders today (opportunities relate to outcomes, which the OST owns, not to activities).
+5. **Optional** `product/assumptions/assumption-*.md` — the canonical `ASSUMPTION-{NNNN}` files owned by `assumption-map`, at **product scope**, not an iteration-local `assumptions.md`. Render only those carrying a `relates_to:` naming a story or activity on this map; an assumption without one lives on the assumption map only, which is the normal case. If none match, skip. Opportunities on the story map are **dormant**: even if a source file exists, nothing renders today (opportunities relate to outcomes, which the OST owns, not to activities).
 
 ## Step 1: Parse structural sources
 
@@ -300,17 +300,26 @@ layout_create STICKY item:
 
 Priority is *not* rendered on the sticky. Priority stays story-file-authoritative; on the board it is reflected only by which swim lane the sticky sits in (P0/P1 → NOW, P2 → NEXT, P3 → LATER). Earlier versions rendered a third `{Priority}` block — it was display-only, lossy in reverse (NOW collapses P0 and P1), and Miro's inline editor drops or inlines it the first time a human touches the sticky. Dropping it removes a whole class of false-positive content diffs in absorb mode. See `read-board-state.md` "Sticky-content parser" for how absorb tolerates legacy stickies that still carry the block.
 
-### 4.5 Assumptions — beside the related story
+### 4.5 Assumptions — beside what they question
 
-By design, there is **no separate discovery band**. An
-assumption is placed next to the story it questions — that placement
-*is* the linkage, and a band would sever it.
+By design, there is **no separate discovery band**. An assumption is placed next to the object it
+questions — that placement *is* the linkage, and a band would sever it.
 
-Only render if the iteration has an assumptions source file. For each
-assumption, find the story it `relates_to` and position the rounded
-rectangle immediately to the right of that story's sticky (offset the
-sticky x by ~260 px, same y). If no related story is declared, skip the
-assumption rather than guessing a position.
+**The story map is a partial view of the solution's assumption set.** The complete set lives on
+the assumption map, scoped by `solution: SOL-{NNNN}`. Render here only the assumptions whose
+`relates_to:` names an object on this map:
+
+- **`relates_to: STORY-{NNNN}`** → immediately right of that story's sticky (offset the sticky x
+  by ~260 px, same y).
+- **`relates_to: ACTIVITY-{NNNN}`** → under that activity's header sticky, in the column's
+  left-most subcolumn, above the first story row. A backbone-level risk ("we're assuming the
+  operator already has an account") is about the *step*, not any one story, and forcing it onto a
+  nearby story misattributes it.
+- **No `relates_to:`** → not rendered. This is not an error and not a warning; it means the
+  assumption is tracked on the assumption map and nobody has said it belongs on this map.
+
+Skip — rather than guessing a position — when `relates_to:` names an id that is not on this map,
+and report those at the end so a stale ref is visible.
 
 **Assumption** (rounded rectangle, Miro fill color `light_green`, ~200 × 80 — matches OST assumption_test):
 
@@ -332,8 +341,13 @@ Shapes take a **hex** `fill` (not a palette name); `#d5f692` is the canonical
 fills as hex, so absorb's assumption classifier matches a green hex range, not the
 string `light_green` (see `read-board-state.md` Step 3 fill-color note).
 
-Record `item_id`, `kind: "assumption"`, `nearest_story`, and source-file
-reference in the sidecar under `items.assumptions`.
+Record `item_id`, `kind: "assumption"`, `assumption_ref` (the `ASSUMPTION-{NNNN}`
+id), `relates_to` (the id it was rendered against), `nearest_story`, and the
+source-file path in the sidecar under `items.assumptions`.
+
+`assumption_ref` is the object identity and `relates_to` is why it is here;
+`nearest_story` stays as the *geometric* fact absorb recomputes, which is how a
+human-moved shape is detected.
 
 **Opportunities are dormant.** Even if an `opportunities.md` source file
 exists, nothing renders today — an opportunity relates to an *outcome*
@@ -534,14 +548,16 @@ Write `product/iterations/{iteration-slug}/story-maps/miro-metadata.json`:
     ],
     "opportunities": [],
     "assumptions": [
-      {"id": "{id}", "source": "assumptions.md#asn-03", "nearest_story": "STORY-0012", "x": {x}, "y": {y}, "content_hash": "{sha1}"}
+      {"id": "{id}", "assumption_ref": "ASSUMPTION-0007", "source": "product/assumptions/assumption-0007-operator-has-account.md", "relates_to": "ACTIVITY-0002", "nearest_story": "STORY-0012", "x": {x}, "y": {y}, "content_hash": "{sha1}"}
     ]
   }
 }
 ```
 
 `opportunities` stays empty — opportunities on the story map are dormant
-(by design). `assumptions` records `nearest_story` (the story
+(by design). `assumptions` records `assumption_ref` (the canonical object id),
+`relates_to` (the story or activity it was rendered against), and
+`nearest_story` (the story
 the rounded rectangle sits beside), not a band position.
 
 The sidecar is a **pure index**: every entry references its `.md` home by

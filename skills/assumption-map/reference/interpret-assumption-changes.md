@@ -159,7 +159,7 @@ PROPOSED NEW ASSUMPTION
   Evidence:        Weak (right-half quadrant)
   Result:          Pending
   Draft title:     "Customers will tolerate a 5-minute ETA buffer"
-  Parent Solution: SOL-0001 (derived from board's solution_ref)
+  solution:        SOL-0001 (derived from board's solution_ref)
 
   Rationale: A new light_yellow sticky appeared in the test_first quadrant
   with content suggesting a desirability claim about ETA buffers. Reads as
@@ -172,6 +172,8 @@ PROPOSED NEW ASSUMPTION
 ```
 
 Ask: **accept / edit / reject**. On accept, create `product/assumptions/assumption-{NNNN}-{slug}.md` from the SKILL.md file template and add the sticky to the sidecar's `stickies` block.
+
+**Allocate the id with `${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`**, not from the "current max" shown in the proposal above — that display is computed when the proposal is drafted, and `story-map` may have minted an assumption in between. Re-run the script at write time.
 
 ### Task E — Missing sticky → deletion warning (phase-3)
 
@@ -237,10 +239,16 @@ Clean reads emit the no-op shape from `read-board-state.md` Step 9 — no semant
 
 ## Cross-skill seams
 
-The skill never writes outside its own surface (`product/assumption-maps/`). If absorb surfaces signals relevant to neighboring skills, route them:
+The skill owns two paths and writes to both: canonical assumption files at `product/assumptions/`
+and its own sidecars at `product/assumption-maps/`. It writes nowhere else. (`story-map` also
+creates files under `product/assumptions/` when a PM draws a risk while mapping — that is a
+deliberate shared-object seam, not a boundary violation; see `story-map`'s "Assumptions on the
+story map".)
+
+If absorb surfaces signals relevant to neighboring skills, route them:
 
 - **A new sticky on the assumption map that reads more like an opportunity than an assumption** → flag for `opportunity-tree` inbox. Do not write to OST.
 - **A retitle that suggests the parent solution has changed scope** → surface the question, but the solution-shape edit happens in the OST, not here.
-- **A `Result: Confirmed` arrival that demolishes the parent solution's case** → flag for OST review (solution may need re-evaluation), but again — the OST owns its own state.
+- **A `result: Confirmed` arrival that demolishes the parent solution's case** → flag for OST review (solution may need re-evaluation), but again — the OST owns its own state.
 
 These hooks are paper today; cross-skill sync between the assumption map, OST, and story map is a later release.

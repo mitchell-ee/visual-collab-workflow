@@ -207,29 +207,16 @@ Why this matters beyond bookkeeping: the argument for prototyping at all is that
 
 Per-screen specs live at `product/iterations/{cycle}/prototypes/{screen}.md`.
 
-Recommended sections:
+The canonical shape is the bundled template at
+`${CLAUDE_PLUGIN_ROOT}/skills/claude-design/templates/screen-spec.md` — scaffold from it rather
+than retyping the format, and treat it as authoritative if this description and the file ever
+disagree. It carries frontmatter (`screen`, `persona`, `surface`, `solution`, `stories`, and
+exactly one of `baseline_screen:` / `adjacent_existing_screen:` from brief mode Step 0), then
+**What it does**, **Baseline — what exists today**, **Key elements**, **States**, **Constraints**,
+**Variations** (the Step 1 decision, never left silent), and **Acceptance criteria**.
 
-```
-# {Screen name}
-
-**Persona**: {persona slug — resolves to product/personas/{slug}.md}
-**Surface**: web app | mobile web | native | marketing page
-**Solution shape**: {SOL-NNNN reference}
-**Stories served**: {STORY-NNNN, STORY-NNNN}
-
-## What it does
-{1-2 sentence description}
-
-## Key elements
-- {element 1, with brand/UX intent}
-- {element 2}
-
-## States
-- {empty, loading, error, success — name and describe each}
-
-## Constraints
-- {accessibility, brand, technical}
-```
+Frontmatter, not prose headers — the same shape stories moved to in 0.8.0, so a second skill can
+machine-read these files.
 
 ## Sidecar format
 
@@ -285,7 +272,7 @@ The pattern is the same in both cases (sidecar + create + absorb + accept-flow).
 - **`needs_project_grant`** → the tokenless write path wants a one-time approval. Prefer issuing a `finalize_plan` project-scope token instead, so the consent is explicit in this run.
 - **Plan token expired** (~4h project scope, ~15min path scope) → call `finalize_plan` again. Do not fall back to a tokenless write to dodge it.
 - Import overwrites existing repo files → always show the diff and require approval before write.
-- Spec file missing for a target screen → offer to scaffold one from the format above. (A bundled template at `${CLAUDE_PLUGIN_ROOT}/skills/claude-design/templates/screen-spec.md` does not exist yet.)
+- Spec file missing for a target screen → offer to scaffold one from `${CLAUDE_PLUGIN_ROOT}/skills/claude-design/templates/screen-spec.md`, which ships with the plugin and is not in the user's project.
 
 ## Related skills
 

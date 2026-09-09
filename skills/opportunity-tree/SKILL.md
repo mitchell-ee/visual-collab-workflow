@@ -69,7 +69,7 @@ product/assumptions/          # NOT under the tree — see below
 ```
 
 **Assumptions are a sibling of the tree, not part of it** (moved in 0.6.0). They hang off a
-`Solution` via `Parent Solution:`, but they are testable objects in their own right and may be
+`Solution` via `solution:`, but they are testable objects in their own right and may be
 referenced from a story map as readily as from the OST. A team may also de-risk a solution
 without having built a tree at all — see `assumption-map`, "A solution is required; an OST is
 not."
@@ -133,16 +133,19 @@ product/platform it serves}
 **Status lifecycle and the commitment trigger.** A solution lands on the OST at `Status: Proposed` (created when the PM promotes a candidate from synthesis or branches via OST absorb). Flipping to `Status: Committed` is the team's commitment to pursue. **That flip is also the materialization trigger for assumption files**: read the inline assumptions for this solution in `{shaped-by-iteration}/synthesis.md` (`### SOL-candidate-*` block) and write each one as `product/assumptions/assumption-{NNNN}-{slug}.md`, then list them under `## Tests` here. After materialization, the next `/assumption-map create from SOL-{NNNN}` renders the 2×2 cleanly. Other transitions (`Testing` → `Shipped` / `Rejected`) do not materialize new files; see `assumption-map` SKILL for downstream behavior.
 
 **assumption-{NNNN}-{slug}.md** (in `product/assumptions/`, alongside the tree — not inside it)
-```
-# Assumption Test: {title}
 
-**ID**: ASSUMPTION-{NNNN}
-**Parent Solution**: SOL-{NNNN}
-**Hypothesis**: {"If we X, then Y" statement}
-**Method**: {how the test is run}
-**Success Criterion**: {what would make you believe the hypothesis}
-**Result**: Pending | Confirmed | Rejected | Inconclusive
-```
+**`assumption-map` owns this format; do not restate it here.** See `assumption-map` SKILL.md
+"File format" for the authoritative shape. In outline it is YAML frontmatter — `id`, `title`,
+`solution`, `type`, `importance`, `evidence`, `result`, and an optional `relates_to` — followed by
+Hypothesis / Method / Success criterion / Result sections.
+
+Two copies of one file format is what let stories drift into two incompatible shapes before
+0.8.0; this file is read by `assumption-map`, `story-map` and this skill, so it gets one
+definition. Materialization from synthesis writes files in that shape, and ids come from
+`${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`.
+
+Pre-0.9.0 files used prose headers (`**ID**:`, `**Parent Solution**:`); the
+`0.9.0-assumption-frontmatter.sh` migration converts them.
 
 **inbox/{iteration-slug}-candidates.md** (written by `discovery-synthesis`)
 ```

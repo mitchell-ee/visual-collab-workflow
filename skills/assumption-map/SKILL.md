@@ -57,41 +57,90 @@ product/assumption-maps/
     miro-metadata.json                  # per-map sidecar — see "Sidecar format" below
 ```
 
-The map is **per-solution**: one Miro board per candidate solution that's currently being de-risked, with its own sidecar dir keyed by `SOL-{NNNN}-{slug}`. A solution typically has 5–15 assumptions surfaced; only 2–4 land in the "test first" cluster and get test-design treatment. The `Parent Solution: SOL-{NNNN}` line in each assumption file is the only cross-reference back to OST — no shared sidecar file.
+The map is **per-solution**: one Miro board per candidate solution that's currently being de-risked, with its own sidecar dir keyed by `SOL-{NNNN}-{slug}`. A solution typically has 5–15 assumptions surfaced; only 2–4 land in the "test first" cluster and get test-design treatment. The `solution: SOL-{NNNN}` field in each assumption file is the only cross-reference back to OST — no shared sidecar file.
 
 ### A solution is required; an OST is not
 
-`Parent Solution:` stays **mandatory**. You are always testing an assumption *about a specific
+`solution:` stays **mandatory**. You are always testing an assumption *about a specific
 solution* — an assumption with no solution attached has nothing to be right or wrong about, and
 the 2×2 board is rendered per solution, so it would have nowhere to appear.
 
 What is **not** required is an `Outcome` or `Opportunity` above that solution. A team can hold a
 solution they intend to de-risk without having built a full opportunity-solution tree, and
-`/assumption-map` works fine for them: it reads `Parent Solution:` and never walks further up.
+`/assumption-map` works fine for them: it reads `solution:` and never walks further up.
 This is what "decoupled from the OST" means concretely — **assumption maps do not require an
 OST, only a solution.**
 
 ### File format
 
-Existing assumption-test files in this repo encode **one assumption plus its test plan plus its result** in a single file. The skill keeps that structure and adds two fields the map needs (`Importance` and `Evidence`) so the file alone is enough to render the sticky in the right quadrant.
+An assumption file encodes **one assumption plus its test plan plus its result**. Fields are
+**YAML frontmatter**, so a second skill can machine-read them — `story-map` renders and creates
+assumptions too (see "Shared with the story map" below), and prose headers cannot be parsed
+reliably by two skills at once. This matches the frontmatter move stories made in 0.8.0.
 
 ```
+---
+id: ASSUMPTION-{NNNN}
+title: {short title}
+solution: SOL-{NNNN}
+type: desirability | viability | feasibility | usability | ethical
+importance: High | Medium | Low
+evidence: Strong | Moderate | Weak
+result: Pending | Confirmed | Rejected | Inconclusive
+# optional — where this assumption renders on the iteration's story map.
+# Absent means it lives on the assumption map only, which is the normal case.
+# relates_to: STORY-{NNNN} | ACTIVITY-{NNNN}
+# surfaced_on: story-map | assumption-map | synthesis
+---
+
 # Assumption Test: {short title}
 
-**ID**: ASSUMPTION-{NNNN}
-**Parent Solution**: SOL-{NNNN}
-**Type**: Desirability | Viability | Feasibility | Usability | Ethical
-**Importance**: High | Medium | Low
-**Evidence**: Strong | Moderate | Weak
-**Hypothesis**: {"If we X, then Y" statement — what the assumption asserts}
-**Method**: {how the test will be run; populated when the assumption enters the "test first" quadrant}
-**Success Criterion**: {what would make you believe the hypothesis; populated alongside Method}
-**Result**: Pending | Confirmed | Rejected | Inconclusive
+## Hypothesis
+{"If we X, then Y" statement — what the assumption asserts}
+
+## Method
+{how the test will be run; populated when the assumption enters the "test first" quadrant}
+
+## Success criterion
+{what would make you believe the hypothesis; populated alongside Method}
+
+## Result
+{findings once the test has run; `result:` frontmatter carries the verdict}
 ```
 
-`Importance` and `Evidence` together place the sticky on the 2×2. `Method` and `Success Criterion` are scaffolded by the absorb skill when an assumption lands in the "test first" quadrant — before that, they may be empty.
+`importance` and `evidence` together place the sticky on the 2×2. `Method` and `Success criterion`
+are scaffolded by the absorb skill when an assumption lands in the "test first" quadrant — before
+that, they may be empty.
 
-`Type` follows Torres' four categories (desirability / viability / feasibility / usability) plus an optional ethical category. `Type` drives sticky color (see "Color convention" below).
+`type` follows Torres' four categories (desirability / viability / feasibility / usability) plus an
+optional ethical category. `type` drives sticky color (see "Color convention" below).
+
+**`solution: SOL-{NNNN}` is the ownership link** and is required. An assumption belongs to exactly
+one solution — that is what makes the assumption map's set well-defined. `relates_to:` is a
+*render* instruction for the story map, not ownership; see below.
+
+**Pre-0.9.0 files used prose headers** (`**ID**:`, `**Parent Solution**:`, and the rest). The
+`0.9.0-assumption-frontmatter.sh` migration converts them. `Parent Solution:` becomes `solution:`.
+
+### Shared with the story map
+
+An assumption is a **shared object between the assumption map and the story map** — not a story
+type. It has no acceptance criteria, no size, and nothing to build; it has a hypothesis, a test
+method, and a result. Do not create a story to hold a risk, and do not carry a `Risk` value on any
+story `type` field (0.8.0 removed it).
+
+The two artifacts see different slices of the same set:
+
+- **The assumption map is the complete set** for its solution — every assumption with
+  `solution: SOL-{NNNN}` renders on it. That is the artifact built to hold them.
+- **The story map is a partial view.** Only assumptions carrying `relates_to:` render there, and
+  most of those got it because a human drew the risk on the map during a review. Rendering the
+  whole solution's set onto a story map would flood it.
+
+Story mapping is one of the moments assumptions actually surface — walking a backbone end-to-end is
+when someone says "we're assuming the operator already has an account". `story-map` absorb creates
+those as real `ASSUMPTION-{NNNN}` files here, with PM approval. See `story-map`'s "Assumptions on
+the story map".
 
 ## Board naming and location
 
@@ -214,7 +263,7 @@ Validated against the official `mcp.miro.com` MCP. Treat the canonical write for
 
 ## Sidecar format
 
-Each map gets its own standalone sidecar at `product/assumption-maps/SOL-{NNNN}-{slug}/miro-metadata.json`. No shared file with the OST or story map; cross-references are by `Parent Solution: SOL-{NNNN}` in the assumption files themselves.
+Each map gets its own standalone sidecar at `product/assumption-maps/SOL-{NNNN}-{slug}/miro-metadata.json`. No shared file with the OST or story map; cross-references are by `solution: SOL-{NNNN}` in the assumption files themselves.
 
 ```json
 {
@@ -259,12 +308,12 @@ The `current_quadrant` field per sticky is the absorb skill's anchor for detecti
 
 Push repo → Miro for one solution.
 
-**Inputs:** solution ID (e.g. `SOL-0009`), and the set of assumption-test files whose `Parent Solution` matches it.
+**Inputs:** solution ID (e.g. `SOL-0009`), and the set of assumption-test files whose `solution` matches it.
 
 **Steps:**
 
-0. **Pre-flight: materialize from synthesis if needed.** Check whether any `product/assumptions/assumption-*.md` file has `Parent Solution: SOL-{NNNN}`. If none exist, read the iteration's `synthesis.md` (the iteration that shaped this solution — recorded in the solution file's frontmatter), find the matching `### SOL-candidate-*` block, and materialize each inline assumption as its own `assumption-{NNNN}-{slug}.md` file (next-available `ASSUMPTION-NNNN` ref_id). Use the synthesis-suggested `Importance` / `Evidence`; `Method` and `Success Criterion` start empty; `Result: Pending`. Report to the user how many were materialized before proceeding to step 1.
-1. Read all `product/assumptions/assumption-*.md` files; filter by `Parent Solution: SOL-{NNNN}`. Call `mcp__miro-official__layout_get_dsl` **once** here and reuse the spec (a prerequisite of `layout_create`).
+0. **Pre-flight: materialize from synthesis if needed.** Check whether any `product/assumptions/assumption-*.md` file has `solution: SOL-{NNNN}`. If none exist, read the iteration's `synthesis.md` (the iteration that shaped this solution — recorded in the solution file's frontmatter), find the matching `### SOL-candidate-*` block, and materialize each inline assumption as its own `assumption-{NNNN}-{slug}.md` file. **Allocate ids with `${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`** — never by eyeballing the directory. Two skills mint `ASSUMPTION-NNNN` (this one and `story-map`), so a hand-counted id collides; the script unions frontmatter, pre-0.9.0 prose headers, and synthesis inline references and returns the max as a bare integer. Use the synthesis-suggested `importance` / `evidence`; `Method` and `Success criterion` start empty; `result: Pending`. Report to the user how many were materialized before proceeding to step 1.
+1. Read all `product/assumptions/assumption-*.md` files; filter by `solution: SOL-{NNNN}`. Call `mcp__miro-official__layout_get_dsl` **once** here and reuse the spec (a prerequisite of `layout_create`).
 2. Get the board: reuse an existing one keyed by `solution_ref` in `product/assumption-maps/SOL-{NNNN}-{slug}/miro-metadata.json` (refresh), or, for a new map, **mint an empty board with `mcp__miro-official__board_create`** (returns its URL/id). Board creation is a two-step sequence — `board_create` makes the board, `layout_create` (step 3) renders into it.
 3. Place board chrome by rendering into the board's `miro_url` with `layout_create` in this order: title (upper-left), x-axis line, y-axis line, 4 axis-tip labels, 6 legend swatches, 6 legend labels. (`layout_create` renders into an existing board; it does not create one.) See "Miro layout" above for exact positions and the canonical write forms (explicit defaults, matching-color borders).
 4. For each assumption: compute (quadrant, slot) from `Importance` and `Evidence`; create a sticky at the slot's coordinates with sticky color from `Type` (override to `gray` if `Result ≠ Pending`); write content as two `<p>` blocks — `{ID}` then `{abbreviated title from H1}` — mirroring the story-map sticky-content format.
@@ -321,14 +370,14 @@ Before creating an assumption map for the first time on a given solution:
 ## Error handling
 
 - No Miro MCP available → tell the user which MCP to install and stop cleanly.
-- Assumption file with no `Parent Solution` header → skip with warning, list skipped files at the end.
+- Assumption file with no `solution:` field → skip with warning, list skipped files at the end. A file still carrying pre-0.9.0 prose headers (`**Parent Solution**:`) is not a missing field — run the `0.9.0-assumption-frontmatter.sh` migration rather than skipping it silently.
 - Sidecar `assumption_maps` block missing for the target solution → offer to bootstrap by matching sticky content to assumption IDs.
 - `Importance` or `Evidence` field absent on an existing assumption file → ask the PM to rate before render; do not guess.
 
 ## Related skills
 
 - `story-map` — same four-piece pattern, grid topology (activity × NOW/NEXT/LATER).
-- `opportunity-tree` — same four-piece pattern, tree topology. **The usual source of `Parent Solution` references, not a requirement**: when an OST exists, its solutions are what assumptions hang off. A team without one can still author a solution file and map its assumptions (see "A solution is required; an OST is not").
+- `opportunity-tree` — same four-piece pattern, tree topology. **The usual source of `solution:` references, not a requirement**: when an OST exists, its solutions are what assumptions hang off. A team without one can still author a solution file and map its assumptions (see "A solution is required; an OST is not").
 - `discovery-synthesis` — proposes candidate solutions with their initial assumptions inline in `synthesis.md`. Those assumptions materialize as `product/assumptions/assumption-{NNNN}-*.md` files when the PM commits the parent solution (`Status: Committed`) or when `/assumption-map create` runs against an uncommitted solution. See "Lifecycle and lazy materialization" above.
 
 ## Hardening checklist (for when the Miro MCP we want lands)

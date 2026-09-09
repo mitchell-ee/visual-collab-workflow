@@ -183,51 +183,103 @@ the OST inbox (`product/opportunity-solution-tree/inbox/`) via
 the `opportunity-tree` skill, recording the Miro ID in the story-map
 sidecar so the shape isn't re-proposed.
 
-### Task F — Orphan assumption → informational `ASSUMPTION_CAPTURED` notice
+### Task F — Orphan assumption → propose an `ASSUMPTION-{NNNN}` file
 
 For each `orphan_assumption` (rounded rectangle, Miro fill color
 `light_green`, anywhere on the map — classified by shape + color, not by
 band membership):
 
-By design, **there is no story-map ↔ OST linkage
-today.** The story map is a legitimate place assumptions surface during
-mapping, but absorb does NOT forward them anywhere, does NOT propose a
-repo change, and does NOT write to the repo. It **detects** the
-assumption, records which story it sits beside (`nearest_story`), and
-**surfaces** it as an informational notice for the PM to route by hand.
+**Story mapping is one of the moments assumptions actually surface.**
+Walking a backbone end-to-end is exactly when someone says "we're
+assuming the operator already has an account". That observation is an
+`ASSUMPTION-{NNNN}` object — it has a hypothesis, a test method and a
+result, not acceptance criteria and a size. Do **not** propose a story
+for it, and do not give a story a `Risk` type; 0.8.0 removed that value.
+
+Absorb proposes a real file at `product/assumptions/assumption-{NNNN}-{slug}.md`,
+the canonical location owned by `assumption-map`. This is the one place
+`story-map` writes outside `product/iterations/{iteration-slug}/`, and it
+is deliberate: the assumption is a **shared object** between the two
+artifacts, so a PM-approved creation belongs in the canonical store
+rather than in an iteration-local copy the assumption map cannot see.
+
+**Resolve the parent solution before proposing.** Every assumption needs
+exactly one `solution: SOL-{NNNN}` — that is what makes the assumption
+map's set well-defined:
+
+1. If `relates_to` resolves to a story with a `solution:` in frontmatter,
+   use it.
+2. Otherwise, if every story in the same activity column shares one
+   solution, use that.
+3. Otherwise **ask the PM** which solution this assumption belongs to.
+   Do not guess, and do not write a file without one — an assumption
+   with no parent never renders on any assumption map and is silently
+   lost.
+
+**Allocate the id with**
+`${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/scripts/find-highest-assumption.sh`
+at write time. Both this skill and `assumption-map` mint these ids, so a
+hand-counted number collides.
 
 ```
-ASSUMPTION_CAPTURED (informational — no action taken)
+NEW ASSUMPTION (proposal)
   Content:         "Couriers will tap a one-tap transit flag mid-route"
   Sits beside:     STORY-0012 "Courier flags transit disturbance"
   Activity column: Courier delivers
 
-  This assumption surfaced on the story map during mapping. It has been
-  recorded in the story-map sidecar under items.assumptions with its
-  nearest_story so it isn't re-surfaced on the next absorb. It has NOT
-  been forwarded to the OST or the assumption-map skill — cross-board
-  linkage is a later release. Route it by hand if you want it tested.
+  Proposed file:   product/assumptions/assumption-0015-courier-taps-transit-flag.md
+  Proposed id:     ASSUMPTION-0015 (allocated at write time, not from this display)
+  solution:        SOL-0001 (from STORY-0012 frontmatter)
+  relates_to:      STORY-0012
+  type:            desirability   — PM confirms; drives sticky colour on the assumption map
+  importance:      High           — PM confirms; places the sticky on the 2x2
+  evidence:        Weak           — PM confirms
+  result:          Pending
+
+  Hypothesis, Method and Success criterion are empty in the proposed
+  file. The sticky gives the WHAT, not the HOW we would test it —
+  `assumption-map` scaffolds Method and Success criterion when this lands
+  in the "test first" quadrant.
+
+  On accept this assumption appears on SOL-0001's assumption map, which
+  is the complete set for that solution; the story map keeps showing it
+  because relates_to names a story here.
 ```
 
-This is **not** a proposal — there is no accept/edit/reject. It is an
-informational line in the output. The only state change is the
-story-map sidecar recording the Miro ID + `nearest_story` under
-`items.assumptions` (tracked as "seen, surfaced"), part of the normal
-sidecar refresh, not a PM-approved write.
+Ask: **accept / edit / reject.** On accept, write the file and record the
+sticky in the story-map sidecar under `items.assumptions` with its
+`assumption_ref`, `relates_to` and `nearest_story`. On reject, record the
+Miro id in the sidecar as seen-and-declined so the next absorb does not
+re-surface it.
 
-*(When the future linkage release ships, Task F regains a forwarding
-proposal — to the OST assumption-test tier if a specific solution is
-implied by `nearest_story`, otherwise to the `assumption-map` skill. Kept
-as a deferred note, same as Task E.)*
+**`type`, `importance` and `evidence` are PM input, not inference.** A
+green rectangle on a story map carries no signal about desirability vs
+feasibility, or about how strong the existing evidence is. Propose
+defaults, mark them as unconfirmed, and let the PM correct them — a
+wrong `importance` silently misplaces the sticky on the 2x2, which is
+the whole instrument the assumption map uses to decide what to test
+first.
 
 ### Task G — Discovery-layer move or content change
 
-If a tracked assumption was repositioned (now sits beside a different
-story) or its content was edited, surface it as an informational
-`ASSUMPTION_CAPTURED` update — same no-forward, no-proposal,
-no-repo-write rule as Task F. The sidecar's `nearest_story` and content
-fields refresh to match the board; nothing else changes. (Opportunity
-moves are dormant — see Task E.)
+If a tracked assumption was **repositioned** (now sits beside a different
+story, or under a different activity header), propose updating its
+`relates_to:` to match — the PM moved it deliberately, and the file's
+render instruction should follow. The sidecar's `nearest_story` refreshes
+to the new geometry either way.
+
+If its **content was edited** on the board, propose updating the
+assumption file's `title:`. Content on the sticky is a rendering of the
+title, so a board edit that is not carried back leaves the two
+permanently diverged and every later absorb reports the same diff.
+
+Both are accept/edit/reject proposals against an existing
+`ASSUMPTION-{NNNN}` file, not new-object proposals. A move that lands an
+assumption next to an object belonging to a *different* solution is worth
+flagging explicitly — `solution:` is ownership and does not change just
+because the sticky moved; ask rather than rewriting it.
+
+(Opportunity moves are dormant — see Task E.)
 
 ### Task H — Deprecation / contraction (deleted activity column)
 
@@ -313,11 +365,12 @@ For each proposed change, output:
   - Rationale (one sentence)
   - Confidence: high | medium | low
 
-Separately, for each orphan or moved assumption, output an informational
-ASSUMPTION_CAPTURED notice (content, nearest_story, activity column). This
-is NOT a proposal — it carries no accept/edit/reject and triggers no repo
-write. Opportunity types (OPPORTUNITY_FORWARD, ASSUMPTION_FORWARD) are
-dormant by design and are not emitted today.
+Separately, for each orphan assumption output a NEW ASSUMPTION proposal
+(content, proposed solution, relates_to, and the unconfirmed type /
+importance / evidence defaults), and for each moved or edited assumption
+an ASSUMPTION_UPDATED proposal. Both carry accept/edit/reject like any
+other proposal. Opportunity types (OPPORTUNITY_FORWARD,
+ASSUMPTION_FORWARD) are dormant by design and are not emitted today.
 ```
 
 Always return concrete, reviewable proposals. Never apply without the PM's approval.
@@ -341,11 +394,19 @@ SEMANTIC INTERPRETATION — {board_name} — {timestamp}
 
 {M} informational notices (no action required):
 
-  - ASSUMPTION_CAPTURED — "{content}" beside STORY-0012
+  - NEW ASSUMPTION — "{content}" beside STORY-0012 (proposal)
   ...
 
 Reply with: "accept 1,3" or "accept all" or "reject 2" or edit-per-item.
 (Informational notices take no reply — they are surfaced, not proposed.)
 ```
 
-The PM's response drives the final repo writes. This skill never writes outside `product/iterations/{iteration-slug}/`. Cross-board forwards to other skills (`opportunity-tree`, `assumption-map`) are deferred by design — captured assumptions are surfaced for the PM to route by hand, not forwarded. When the linkage release ships, those forwards return as separate skill invocations after PM approval.
+The PM's response drives the final repo writes. This skill writes inside
+`product/iterations/{iteration-slug}/`, plus **one deliberate exception**:
+`product/assumptions/assumption-{NNNN}-{slug}.md` on an accepted Task F
+proposal (see that task for why the canonical store is the right home for a
+shared object). It writes nowhere else — in particular it never edits the OST.
+
+Forwards to `opportunity-tree` remain deferred: an assumption whose confirmation
+would reshape a solution is surfaced for the PM to route by hand, because the
+OST owns its own state.
