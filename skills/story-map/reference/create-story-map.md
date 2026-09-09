@@ -9,7 +9,7 @@ The map is Patton-narrative-scoped (one map per iteration, multi-actor narrative
 Read from `product/iterations/{iteration-slug}/` (plus the product-level persona files):
 
 1. **`README.md`** — provides the iteration title (top `# ...` heading) only. The README holds no map structure — it is orientation prose, like the OST and assumption-map READMEs.
-2. **`story-maps/activities/activity-{NNNN}-{slug}.md`** — the backbone. One file per activity with an `ID` (e.g. `ACTIVITY-01`) and `Order` header; the `#` title (after the `Activity:` prefix) is the header text rendered on the dark_blue sticky. See `SKILL.md` "Activity files".
+2. **`story-maps/activities/activity-{NNNN}-{slug}.md`** — the backbone. One file per activity with `id` (e.g. `ACTIVITY-0001`) and `order` frontmatter; `title` is the header text rendered on the dark_blue sticky. See `SKILL.md` "Activity files".
 3. **`product/personas/*.md`** — one file per persona; `slug`, `name`, and optional `emoji` from each one's frontmatter build the persona legend rectangle and resolve emoji prefixes.
 4. **`stories/story-{NNNN}-{slug}.md`** — all story files. Each contains header metadata:
    - `Story ID`, `Priority`, `Status`, `Personas`, `Labels`, optional `Type`
@@ -23,22 +23,30 @@ Build a map: `persona-slug → {emoji, name}`, reading each file's frontmatter. 
 
 ### Backbone (from `story-maps/activities/*.md`)
 
-Enumerate the activity files and sort by `Order`. Each file's `#` title (after the `Activity:` prefix) is the activity name — these become the column headers, left-to-right. Record each file's `ID` as the activity's `activity_ref` for the sidecar. If the iteration has no `activities/` files yet, warn and offer to draft them from the stories' inferred activities — write the files first (PM approves), then proceed; activity files are a prerequisite the same way stories are.
+Enumerate the activity files and sort by `order`. Each file's `title` is the activity name — these become the column headers, left-to-right. Record each file's `id` as the activity's `activity_ref` for the sidecar.
+
+If the iteration has no `activities/` files yet, **derive the backbone from the flow, not from the stories** — ask the PM to describe what the user does end-to-end, or read the synthesis/solution brief for the sequence. Write the files (PM approves), then proceed; activity files are a prerequisite the same way stories are. Inferring activities from the stories is the **last resort**: it guarantees every activity has a story, so the map cannot show the gap it exists to reveal. See `story-map/SKILL.md` "Deriving a backbone" for the full order of preference, and for why an empty column is a legitimate result.
 
 ### Stories
 
 For each story file:
-- Parse header metadata.
-- Classify by `Type` field if present; otherwise infer from title / labels:
-  - **Regular** (default): standard user-facing feature → light_yellow
-  - **Infrastructure**: schema, API, deploy → cyan
-  - **Spike**: research, prototype, investigate → violet
-  - **Quality**: WCAG, performance, security, testing → light_blue
-  - **Risk**: defect-prone, untrusted area → light_orange
-  - **Bug**: defect → red
-  - **Refactor**: tech debt, cleanup → light_green
-  - **Doc**: guides, runbooks → gray
-- Resolve `Personas` field to emoji prefix(es) via the persona map.
+- Parse the YAML frontmatter (see `story-map/SKILL.md` "Story file format").
+- Classify by the `type:` field if present; otherwise infer from title / labels:
+  - **feature** (default): standard user-facing capability → light_yellow
+  - **spike**: research, prototype, investigate → violet
+  - **bug**: defect → red
+  - **refactor**: tech debt, cleanup → light_green
+  - **ops**: a change outside the codebase — domain, account, legal entity → cyan
+  - **doc**: guides, runbooks → gray
+
+  Six values, defined once in
+  [`story-management/SKILL.md`](../../story-management/SKILL.md) — do not restate them here or
+  add local values. A story with no `type:` renders as `feature`.
+
+  **`Risk` is not a story type.** Pre-0.8.0 maps used a `light_orange` Risk sticky; a risk is an
+  `ASSUMPTION-NNNN` object in `product/assumptions/`, rendered as a **rounded rectangle** (§4.5),
+  not a sticky. `light_orange` is now unused by stories.
+- Resolve `personas:` to emoji prefix(es) via the persona map.
 - Assign activity column by analyzing story content + labels against the backbone names. If ambiguous, fall back to alphabetical assignment within the closest matching activity and emit a warning.
 - Assign swim lane by priority:
   - P0 / P1 → NOW
@@ -205,10 +213,10 @@ layout_create STICKY item:
   valign: middle
 ```
 
-`activity_emoji_prefix` resolves the activity file's `Personas:` field through the
+`activity_emoji_prefix` resolves the activity file's `personas` field through the
 persona map, one emoji per persona, space-separated, in the order written (primary
 actor first) — e.g. `🛵` for a courier-owned step, `🛵 🍽️` for a co-owned handoff
-step. If the activity file has no `Personas:` field, omit the prefix and the leading
+step. If the activity file has no `personas` field, omit the prefix and the leading
 space; the header is just `{activity name}`. Cap at ~3 emoji; if an activity names
 more, warn the PM that the step is probably a hidden handoff worth splitting into
 separate activity files rather than rendering a crowded header. Because adjacent
@@ -220,8 +228,8 @@ defaults on every sticky; writing them at create time keeps the round-trip DSL
 stable for `layout_update` (per `read-board-state.md` "Known limitation").
 
 Record each returned `item_id` in the sidecar under `activity_headers`,
-along with the activity's `activity_ref` (its file's `ID`, e.g.
-`ACTIVITY-01`) and its `span_left` and `span_width` (see §3 and Step 5) —
+along with the activity's `activity_ref` (its file's `id`, e.g.
+`ACTIVITY-0001`) and its `span_left` and `span_width` (see §3 and Step 5) —
 absorb's header-to-file association and column inference depend on them.
 
 **Note on sub-activities:** Patton allows a finer-grained "task" row between activity and stories. We don't render those in v1; if the iteration backbone needs that granularity, add activity files instead. Revisit if a workshop turns up a real need.
@@ -505,7 +513,7 @@ Write `product/iterations/{iteration-slug}/story-maps/miro-metadata.json`:
       {"slice": "LATER", "id": "{id}", "x": -1550, "y": 2142}
     ],
     "activity_headers": [
-      {"id": "{id}", "activity_ref": "ACTIVITY-01", "activity": "{name}", "column_index": 0, "x": -1200, "y": -600, "span_left": -1299.5, "span_width": 600}
+      {"id": "{id}", "activity_ref": "ACTIVITY-0001", "activity": "{name}", "column_index": 0, "x": -1200, "y": -600, "span_left": -1299.5, "span_width": 600}
     ],
     "release_horizons": [
       {"slice_above": "NOW",   "slice_below": "NEXT",  "line_id": "{id}", "y": 675},
@@ -576,7 +584,7 @@ Sidecar: product/iterations/{iteration-slug}/story-maps/miro-metadata.json
 ## Error handling
 
 - Miro MCP unavailable → tell the user which MCP to install, stop cleanly.
-- No `story-maps/activities/` files → warn, offer to draft them from the stories' inferred activities.
+- No `story-maps/activities/` files → warn, then derive the backbone from the flow (see "Deriving a backbone"); infer from stories only as a flagged last resort.
 - `product/personas/` missing or empty → warn, offer to draft one file per persona from the stories' `Personas:` fields.
 - Story names a persona slug with no `product/personas/{slug}.md` → warn, offer to create it.
 - Story file with no `Story ID` header → skip with warning, list skipped files at end.

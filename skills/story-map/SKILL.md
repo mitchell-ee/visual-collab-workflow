@@ -54,12 +54,12 @@ Two layers, distinguishable by shape:
 
 | Object | Miro form | Fill color | Notes |
 |---|---|---|---|
-| Activity header (backbone) | Sticky | Miro `dark_blue` | Top row, temporal order. One per backbone step; each header maps to an `activities/activity-{NNNN}-{slug}.md` file (see "Activity files"). The owning persona(s) from the activity file's `Personas:` field render as an emoji prefix on the header (`🛵 Courier picks up`), so the backbone reads as a sequence of actors and handoffs are visible along the spine. Sub-activity rows (Patton "tasks") are not rendered — add activity files if finer granularity is needed. |
+| Activity header (backbone) | Sticky | Miro `dark_blue` | Top row, temporal order. One per backbone step; each header maps to an `activities/activity-{NNNN}-{slug}.md` file (see "Activity files"). The owning persona(s) from the activity file's `personas` field render as an emoji prefix on the header (`🛵 Courier picks up`), so the backbone reads as a sequence of actors and handoffs are visible along the spine. Sub-activity rows (Patton "tasks") are not rendered — add activity files if finer granularity is needed. |
 | Story | Sticky | type-color (see below) | Body cards. Persona indicated via emoji prefix on content (one emoji per persona for multi-actor stories). |
 | Release horizon | Thin rectangle (`total_width × 12`, `#222222`) | n/a | Horizontal line separating NOW / NEXT / LATER, spanning the full map width. Three per map (NOW/NEXT, NEXT/LATER, LATER end). |
 | Swim-lane label | Text, bold, `font_size 72` | n/a | One per slice (NOW, NEXT, LATER), placed to the left of the map and vertically centered in the lane. NOW label is the left-edge bounds landmark. |
 | **Opportunity** (Torres-unified: problem / pain / need / desire) | Rounded rectangle | n/a | **Dormant** by design. An opportunity relates to an *outcome* (the OST's job), not an *activity* — nothing renders, classifies, or forwards opportunities on the story map today. Kept as a spec placeholder for the future cross-board linkage release. |
-| **Assumption** | Rounded rectangle | Miro `light_green` | Things we're treating as true but haven't verified. Placed **beside the story it questions**, not in a band. Absorb detects and surfaces these as informational `ASSUMPTION_CAPTURED` notices — no forward, no linkage today. Disambiguated from a `light_green` Refactor sticky by **shape**. |
+| **Assumption** | Rounded rectangle | Miro `light_green` | Things we're treating as true but haven't verified. Placed **beside the story it questions**, not in a band. Absorb detects and surfaces these as informational `ASSUMPTION_CAPTURED` notices — no forward, no linkage today. Disambiguated from a `light_green` `refactor` sticky by **shape**. A risk is one of these, never a story — see `story-management` on `type:`. |
 | Persona legend | Rectangle shape with HTML content | `#f5f5f5` | One shape (not a frame, not stacked text items) right of the map, text at `size 24`. HTML `<p>` per persona, `<strong>`-wrapped emoji + slug. Right-edge bounds landmark. |
 | Shape legend | Heading text + 3 copyable sample shapes | sample fills | Below the persona legend. Real copyable samples — a `light_yellow` story sticky, a `dark_blue` activity sticky, a `light_green` assumption rounded rectangle — each labelled in its own content. Off-map chrome; recorded in the sidecar so absorb doesn't misread the samples as orphans. |
 | Iteration title | Text, bold, `font_size 96` | n/a | Top of the board, above the activity headers. Content is `{iteration title} — Story Map`. Top-edge bounds landmark. |
@@ -79,7 +79,7 @@ Activity headers always **dark_blue**. Persona legend is a `#f5f5f5` rectangle s
 
 **Persona indication:** stories and activity headers carry an emoji prefix drawn from the persona files' `emoji` key (`product/personas/{slug}.md`). Example: `🍳 Restaurant confirms item count at pack-ready`. The legend on the board maps emoji → persona name.
 
-A story or activity may name **more than one persona** (the `Personas:` field is comma-separated). Render one emoji per persona, space-separated, in the order written — primary actor first. This is how Patton's handoffs show up: a multi-persona story is a moment two actors act together (e.g. `🛵 🍽️ STORY-0008 / Eater enters handoff PIN`, the courier-to-eater PIN exchange), and a multi-persona activity header marks a co-owned backbone step. Where adjacent activity headers carry different emoji, the reader sees the baton pass along the spine. Keep the visual to ~3 emoji; an activity that genuinely needs more is usually a hidden handoff that wants splitting into separate activity files — surface that to the PM rather than rendering a crowded header.
+A story or activity may name **more than one persona** (`personas` is a list). Render one emoji per persona, space-separated, in the order written — primary actor first. This is how Patton's handoffs show up: a multi-persona story is a moment two actors act together (e.g. `🛵 🍽️ STORY-0008 / Eater enters handoff PIN`, the courier-to-eater PIN exchange), and a multi-persona activity header marks a co-owned backbone step. Where adjacent activity headers carry different emoji, the reader sees the baton pass along the spine. Keep the visual to ~3 emoji; an activity that genuinely needs more is usually a hidden handoff that wants splitting into separate activity files — surface that to the PM rather than rendering a crowded header.
 
 **Map bounds (for absorb mode):** the canonical map area is defined by four landmark items — title (top), LATER end horizon line (bottom), NOW swim-lane label (left), persona legend (right). Absorb mode reads this rectangle and treats anything outside as off-map. The mechanism is landmark-relative, so if a PM drags a landmark, the bounds shift with it.
 
@@ -93,7 +93,7 @@ Push repo → Miro. Follow `<skill>/reference/create-story-map.md` end-to-end.
 
 **Outputs:**
 - A new Miro board named per the convention above with the iteration title (top-edge landmark), activity headers, story stickies (persona-prefixed), assumption rounded rectangles placed beside their related stories, NOW/NEXT/LATER release horizons + swim-lane labels, and a persona legend rectangle (right-edge landmark).
-- `story-maps/activities/activity-{NNNN}-{slug}.md` files, if the iteration has none yet — activity files are a prerequisite the same way stories are, so create mode drafts them from the stories' inferred activities (with PM approval) before rendering.
+- `story-maps/activities/activity-{NNNN}-{slug}.md` files, if the iteration has none yet — activity files are a prerequisite the same way stories are. Create mode derives the backbone **from the flow** and writes the files (with PM approval) before rendering; see "Deriving a backbone".
 - `product/iterations/{iteration-slug}/story-maps/miro-metadata.json` sidecar recording every Miro item ID.
 - A summary to the user with the board URL.
 
@@ -151,21 +151,38 @@ This two-pass split maps to established practice in tree-diff theory — see gra
 
 Each story lives at `product/iterations/{iteration-slug}/stories/story-{NNNN}-{slug}.md`.
 
-Header metadata (parsed by this skill):
+**Metadata is YAML frontmatter**, and the story file is the authoritative copy. This skill parses
+it; it does not parse prose headers. Fields are defined once in
+[`story-management/SKILL.md`](../story-management/SKILL.md) — never restate a vocabulary here.
 
+```yaml
+---
+id: STORY-{NNNN}
+title: {story title}
+iteration: {iteration-slug}
+priority: P0 | P1 | P2 | P3
+size: XS | S | M | L | XL
+status: Draft | Ready | In Progress | Built | Done
+type: bug | feature | spike | ops | refactor | doc
+assignee: ai | human | either
+personas: [{persona-slug}]        # a list; more than one for a story spanning actors
+labels: [{area}]
+epic: epic-{NNNN}-{slug}          # optional
+---
 ```
-**Story ID**: {NNNN}
-**Epic**: EPIC-{NNNN} - {epic title}
-**Priority**: P0 | P1 | P2 | P3
-**Type**: Regular | Infrastructure | Spike | Quality | Risk | Bug | Refactor | Doc (optional; defaults to Regular)
-**Status**: Draft | Ready | In Progress | Built | Done
-**Personas**: {persona-slug} (optionally comma-separated for stories that span actors)
-**Labels**: {iteration-slug}, {area}
-```
 
-`Type` drives the sticky fill color (see `<skill>/reference/create-story-map.md` Step 1's color table). It is optional — absent means Regular. Absorb mode's `recolored` state proposes adding or updating this line when a human changes a sticky's color on the board.
+`type` drives the sticky fill color (see `<skill>/reference/create-story-map.md` Step 1's color
+table). It is optional — absent renders as `feature`. Absorb mode's `recolored` state proposes
+adding or updating this **field** when a human changes a sticky's color on the board.
 
-The skill renders persona as an emoji prefix — one emoji per persona named in the comma-separated `Personas:` field, in the order written. Persona-emoji mapping comes from each persona file's `emoji` frontmatter key (`product/personas/{slug}.md`) and is reproduced on the board's persona legend rectangle.
+**Pre-0.8.0 stories used prose headers** (`**Story ID**: 0012`) and a different `Type` vocabulary.
+Those are migrated by `0.8.0-story-frontmatter.md`; this skill reads frontmatter only. A story
+still in the old shape is a §7.3 validation failure, not something to parse as a fallback — see
+`setup` §7.3.
+
+Note `id:` carries the full `STORY-{NNNN}`, not a bare `{NNNN}` as the old prose line did.
+
+The skill renders persona as an emoji prefix — one emoji per persona named in the `personas:` list, in the order written. Persona-emoji mapping comes from each persona file's `emoji` frontmatter key (`product/personas/{slug}.md`) and is reproduced on the board's persona legend rectangle.
 
 Body follows with user story, acceptance criteria, design references, etc. See `<skill>/templates/story.md`.
 
@@ -177,18 +194,68 @@ The backbone is stored as first-class activity files — one `.md` per backbone 
 
 Co-located under `story-maps/` (not the iteration root) because the backbone is a property of the map, not the whole iteration — the sidecar lives there for the same reason.
 
-**Header block** (parsed by this skill; mirrors the OST node-file style):
+**Frontmatter** (parsed by this skill; mirrors the persona and story file style):
 
+```yaml
+---
+id: ACTIVITY-{NNNN}
+title: Restaurant prepares order
+order: 1
+personas: [restaurant]
+description: Optional prose about this lifecycle step.
+---
 ```
-# Activity: Restaurant prepares order
 
-**ID**: ACTIVITY-01
-**Order**: 1
-**Personas**: restaurant
-**Description**: Optional prose about this lifecycle step.
-```
+`id` and `order` are required; `personas` (which persona(s) own this lifecycle step) and
+`description` are optional. `order` drives left-to-right column placement. `personas` resolves to
+an emoji prefix on the header (one emoji per persona, in list order), so a co-owned step shows
+both actors and the backbone reads as a sequence of owners — this is how Patton's handoffs become
+visible on the spine. The activity's display text — what renders on the dark_blue header sticky —
+is that emoji prefix followed by `title` (the prefix is omitted if the file has no `personas`).
+The skill enumerates `activities/*.md` sorted by `order` to lay out the columns.
 
-`ID` and `Order` are required; `Personas` (which persona(s) own this lifecycle step) and `Description` are optional. `Order` drives left-to-right column placement. `Personas` resolves to an emoji prefix on the header (one emoji per persona, comma-separated → space-separated), so a co-owned step shows both actors and the backbone reads as a sequence of owners — this is how Patton's handoffs become visible on the spine. The activity's display text — what renders on the dark_blue header sticky — is that emoji prefix followed by the `#` title after the `Activity:` prefix (the prefix is omitted if the file has no `Personas:` field). The skill enumerates `activities/*.md` sorted by `Order` to lay out the columns; if none exist, it warns and offers to draft them from the stories' inferred activities.
+**`ACTIVITY-{NNNN}` is four digits**, like every other ref-id in the framework. Pre-0.8.0 activity
+files used prose headers and a two-digit `ACTIVITY-01`, which the §7.3 "Artifact IDs" check
+correctly rejects; both are fixed by `0.8.0-story-frontmatter.md`.
+
+On what to do when no activity files exist, see "Deriving a backbone" below — **do not** infer one
+from the stories as a first resort.
+
+### Deriving a backbone
+
+**A story map is built top-down: activities first, then stories underneath them.** That is the
+point of the technique. The backbone is the narrative of what the user is trying to accomplish,
+and the stories are what fills it in. The finding you are looking for is an activity with **thin
+or no story coverage** — and that finding is only possible if the backbone was derived
+*independently* of the stories you happen to have.
+
+**Order of preference when an iteration has no `activities/` files:**
+
+1. **Ask the PM to describe the end-to-end flow.** What does the user do, first to last, to get
+   the outcome this iteration is about? Write the activity files from that, then place the
+   existing stories into the columns. This is the sequence that makes the map worth building.
+2. **Derive it from the synthesis or the solution brief** — the same source the stories came from,
+   read for the *flow* rather than for the work items.
+3. **Infer it from the stories — last resort, and say what it costs.** A backbone inferred from
+   stories has **full coverage by construction**: every activity has a story, because every
+   activity came from a story. The map is then a rearrangement of the backlog, and *it cannot show
+   a gap.* That is the failure mode, not an edge case. If you do this, tell the PM plainly that
+   the resulting map cannot reveal a missing story, and offer route 1 again afterwards.
+
+**An empty activity column is a legitimate result, not a defect to fill.** An activity may happen
+entirely outside the product — a lead mentor requesting an account by email, a contract being
+signed — and still belong on the backbone, because it is where a future story will attach. Render
+it with no stories under it and leave it alone. Do not invent a story to fill a column, and do not
+drop the column because it is empty.
+
+**A story spanning several activities is a size smell.** The normal shape is *many stories per
+activity*; one story covering three consecutive backbone steps usually means the story is too big.
+Surface it as a question — "STORY-NNNN covers N activities; is it too big to build as one thing?"
+— rather than silently solving it as a rendering problem. Render it at its first activity with a
+note naming the others it covers.
+
+A story can legitimately span activities, so this is a **prompt, not a rule**. If the PM confirms
+the size is right, leave it. (A dedicated spanning shape is undecided; the prompt matters more.)
 
 ## Persona legend
 
@@ -215,7 +282,7 @@ machinery that existed *only because the table existed*. With `emoji` on the per
 failure mode becomes "persona file missing" — real, actionable, and checkable — instead of "legend
 is out of date." A derived view is fine; a stored second copy is not.
 
-Persona is still a **story attribute** (the `Personas:` field on each story `.md`) — a story names
+Persona is still a **story attribute** (the `personas` field on each story `.md`) — a story names
 personas by slug, and the slug resolves to `product/personas/{slug}.md`. The skill reads those
 files at create/refresh time to build the persona legend rectangle and resolve emoji prefixes. If
 a story names a persona with no matching file, warn and offer to create
@@ -242,9 +309,9 @@ See `<skill>/reference/create-story-map.md` for the full coordinate specificatio
 
 - No Miro MCP available → tell the user which MCP to install and stop cleanly.
 - Story file with no Story ID header → skip with warning, list skipped files at end.
-- Story with no `Personas:` field → warn and ask the PM to assign at least one persona before render.
-- No `story-maps/activities/` files → warn and offer to draft them from the stories' inferred activities.
-- No `product/personas/` directory, or it is empty → warn and stop; offer to draft one file per persona from the stories' `Personas:` fields.
+- Story with no `personas` field → warn and ask the PM to assign at least one persona before render.
+- No `story-maps/activities/` files → warn and work through "Deriving a backbone" — ask the PM for the end-to-end flow first; inferring from stories is the last resort and must be flagged as unable to reveal gaps.
+- No `product/personas/` directory, or it is empty → warn and stop; offer to draft one file per persona from the stories' `personas` fields.
 - Story names a persona slug with no `product/personas/{slug}.md` → warn and offer to create that file.
 - Persona file with no `emoji` → render its stories with no prefix; do not substitute a placeholder.
 - Sidecar missing but board referenced → offer to rebuild the sidecar by matching sticky content to story IDs.

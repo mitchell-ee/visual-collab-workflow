@@ -180,6 +180,8 @@ setup. It is not the thing that selects migrations.
 | `0.6.0-sidecar-rekey.sh` | script | any 2-digit ref-id (`OPP-01`) in `product/` files or dir names | — |
 | `0.7.0-persona-frontmatter.md` | prose | a `product/personas/*.md` lacks `type`/`slug`/`name` | `0.6.0-context-collapse.md` |
 | `0.7.0-priority-p0p3.sh` | script | any `Priority:`/`priority:` field, or any table cell under a `Priority`/`Pri` header, uses Critical/High/Medium/Low | — |
+| `0.8.0-story-frontmatter.sh` | script | any `stories/story-*.md` or `story-maps/activities/activity-*.md` has no frontmatter (metadata in `**Field**:` prose headers) | — |
+| `0.8.0-story-frontmatter.md` | prose | a story lacks `type`/`assignee`/`size`, a story is typed `Risk`, `backlog.md` uses the pre-0.8.0 columns, or a second backlog file exists | `0.8.0-story-frontmatter.sh` |
 
 *(Filenames in the first column are relative to `<plugin>/skills/setup/migrations/`; the paths in
 "Applies when" are project data, relative to `<root>`. This table grows as migrations are added. A
@@ -225,6 +227,23 @@ migration the PM declined — must not be able to certify a project as current.
 | Miro sidecars | every `miro-metadata.json` keys `nodes`/`connectors` with the same width as the repo's ref-ids |
 | Priority fields | every `Priority:` / `priority:` field uses the current scale |
 | Priority table cells | no table column headed `Priority`/`Pri` holds `Critical`/`High`/`Medium`/`Low`. Check the column by **header name**, not position, so `Importance`/`Confidence`/`Impact` columns carrying the same words are not false positives |
+| Story frontmatter | every `stories/story-*.md` and `story-maps/activities/activity-*.md` starts with `---` and carries its metadata as frontmatter, not `**Field**:` prose headers |
+| Story ID format | every `id:` in story frontmatter, every ID in `backlog.md`, and every story filename matches the convention — `^([a-z0-9][a-z0-9-]*:)?STORY-\d{4}$` for IDs, `story-\d{4}-[a-z0-9-]+\.md` for files. A `RESEARCH-`/`SETUP-` prefix or a 2/3-digit number fails |
+| Story type vocabulary | every `type:` is one of `bug`/`feature`/`spike`/`ops`/`refactor`/`doc`. A retired value (`Regular`, `Infrastructure`, `Quality`, `Risk`) fails — `Risk` especially, since it is an assumption, not a story |
+| Index/frontmatter agreement | for every `backlog.md` row, `Type`/`Pri`/`Size`/`Assignee`/`Status` match the story file's frontmatter. **The story file is authoritative**; a divergence means the row is stale |
+| Field duplication | no story restates `id`/`priority`/`status`/`type`/`size`/`iteration` as a `**Field**:` prose header *below* its frontmatter. A second copy is the one that rots |
+| One backlog | no second backlog file (`product/research-backlog.md` or similar). Research is `type: spike` in the single backlog |
+| Backlog holds no detail | no `backlog.md` row carries acceptance criteria or a prose description block. The template says *"full story details live in the story files"*; a self-contained item in the index is a story that was never written |
+
+**Three storage patterns at once is the shape to watch for.** A drifting backlog holds reference
+rows, self-contained prose items, *and* a separate file — each added by someone solving a real
+problem locally. The checks above catch each one; report them together so the PM sees the pattern
+rather than three unrelated nags.
+
+**Some of these need the PM, not a script.** Index/frontmatter divergence has a mechanical fix
+(the story wins), but deciding a `type` for a retired `Infrastructure` value, or whether a `Risk`
+story is really an assumption, is judgment — that is why `0.8.0-story-frontmatter.md` exists.
+A check that fails for a judgment reason is a **stop**, not a defect to work around.
 
 Skip a check when the project has none of that artifact type — a project with no boards has no
 sidecars to validate. Skipping is not failing.

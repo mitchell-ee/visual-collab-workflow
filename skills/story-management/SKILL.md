@@ -207,7 +207,18 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
    - Use "As a [persona], I want [action], so that [benefit]" framing for the stub's `intent` — general personas matching `product/personas/*.md`.
    - Maintain traceability: every stub records its solution + opportunity + source theme (and a story-map activity once a map exists) in `source_refs`.
 
-   Each stub carries exactly the fields the `story-writer` invocation contract names (`agents/story-writer.md`): `story_id`, `slug`, `title`, `personas`, `activity`, `priority`, `type`, `epic`, `intent`, `source_refs`. A stub is cheap — one to two lines of intent plus metadata — which is why the whole stub list fits in the main thread without bloat.
+   Each stub carries exactly the fields the `story-writer` invocation contract names (`agents/story-writer.md`): `story_id`, `slug`, `title`, `personas`, `activity`, `priority`, `type`, `assignee`, `epic`, `intent`, `source_refs`. A stub is cheap — one to two lines of intent plus metadata — which is why the whole stub list fits in the main thread without bloat.
+
+   **`type` and `assignee` are decided here, in the plan phase, not by the workers.** Both are
+   judgments about the work as a whole, and the plan phase is the only place with the whole set in
+   view:
+   - `type` — what this stub *produces*. Most stubs off a solution brief are `feature`; an open
+     question that must be answered before others can proceed is `spike`; account/domain/legal
+     setup is `ops`.
+   - `assignee` — whether an agent *can* do it. Default `either`; mark `human` when the work needs
+     a credit card, a legal decision, physical access, or a judgment only the product owner can
+     make. This is the field that makes "what can an agent pick up right now?" answerable, so it
+     is worth a moment per stub rather than a blanket default.
 
 7a. **[plan] Detect flows the prototype surfaced that no story covers** (only when `prototypes/` is among the sources)
    A prototype almost always builds or gestures at flows beyond what the seed stories named — and its handoff often *flags* them explicitly as out of scope. Read the prototype's handoff README and `cd-metadata.json` (and CD-notes if present), then:
@@ -275,6 +286,9 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
       - prototypes/{file}.png
     priority: P0 | P1 | P2 | P3
     size: XS | S | M | L | XL
+    status: Draft | Ready | In Progress | Built | Done
+    type: bug | feature | spike | ops | refactor | doc
+    assignee: ai | human | either
     ---
     ```
 
@@ -284,7 +298,10 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 
 13. **[assemble] Maintain the stories index and backlog** (in-thread, from the receipts)
     - Create/update `product/iterations/{iteration}/stories/stories-index.md` from the worker receipts (id, title, priority, epic, size, `ac_count`) plus a priority-distribution summary — one writer building the index, not N workers racing on it. Do not re-read the story bodies; the receipts carry what the index needs.
-    - Update `product/backlog.md` — ID, title, priority, iteration, and epic (if any) for each story.
+    - Update `product/backlog.md` — one row per story in the column order the backlog template
+      defines (ID, Title, Type, Pri, Size, Assignee, Status, Iteration), plus epic (if any).
+      Every value comes from the story's frontmatter; the story file is authoritative if they
+      ever disagree.
 
 14. **[assemble] Report results**
     - Stories created vs updated, epic count (0 if flat), priority distribution, total effort estimate, duration.
@@ -305,10 +322,74 @@ See [reference/acceptance-criteria-format.md](reference/acceptance-criteria-form
 
 ## Optional frontmatter fields
 
-Two fields sit alongside the required ones. They are both optional; stories without them remain valid.
+These sit alongside the required ones. All are optional; stories without them remain valid.
 
 - **`epic:`** — a string slug identifying the epic grouping (e.g., `epic-0002-courier-handoff`). Set only when the iteration has an epic layer (Mode 4 introduces one when a chosen solution decomposes into >8 stories). Epic files live at `product/iterations/{slug}/epics/epic-{NNNN}-{slug}.md`.
 - **`prototype_refs:`** — an array of relative paths or URLs to prototype artifacts that visualize the story. Typical paths are under `product/iterations/{slug}/prototypes/`. Populated by Mode 4 when prototypes exist; may be edited via Mode 2 (refine).
+- **`type:`** — what kind of *work* the story takes. See below.
+- **`assignee:`** — who *can* do the work. See below.
+
+### `type:` — what the work produces
+
+`bug` | `feature` | `spike` | `ops` | `refactor` | `doc`. One axis: **what the work produces.**
+
+| Type | Produces |
+|---|---|
+| `feature` | new user-visible capability |
+| `bug` | a defect removed — behaviour that was already promised |
+| `spike` | an answer — time-boxed investigation that unblocks a decision |
+| `ops` | a change to the world outside the codebase (a domain, an account, a legal entity) |
+| `refactor` | the same behaviour on better foundations |
+| `doc` | documentation — neither software nor an answer nor a world-change |
+
+**A spike is research.** An open question needing investigation before a decision can be made is a
+*type of work*, not a different kind of list: it has a priority, an owner, and a definition of
+done, exactly like any other story. A project that has grown a second `research-backlog.md` should
+fold it in as `type: spike` — two lists mean two places to look and two things to keep prioritized
+against each other.
+
+**Everything stays a story.** Same template, same frontmatter, same acceptance criteria — `type`
+says what kind of work an item takes, not what kind of *thing* it is. Two consequences:
+
+- **`story` is not a type value.** It would mean "a story of type story".
+- **`type` never implies a second artifact shape**, a second directory, or a second index.
+
+Keep the vocabulary on this one axis. Values describing *why* work is done (`quality`) or *who
+benefits* (`enabler`) mix axes and produce items that could plausibly be more than one type; they
+belong in labels, which answer a different question. Retired values map in: `Regular` → `feature`,
+`Infrastructure` → `feature` or `ops` by what it produces, `Quality` → `refactor` or `feature`.
+
+**A risk is not a story type.** `Risk` was a value in the pre-0.8.0 `story-map` list and is
+deliberately absent here: a risk has a hypothesis, a test method, and a result — not acceptance
+criteria and a size. It is an `ASSUMPTION-NNNN` object in `product/assumptions/`, owned by
+`assumption-map`. Do not record one as a story.
+
+**Type belongs in this field and nowhere else** — never in the ID. See
+[reference/story-numbering.md](reference/story-numbering.md): IDs are `STORY-NNNN` for every type.
+A `RESEARCH-0002` or `SETUP-0001` is drift, not a convention.
+
+`type` also drives sticky colour on the story map; see
+[`story-map/reference/create-story-map.md`](../story-map/reference/create-story-map.md).
+
+### `assignee:` — who *can* do the work
+
+`ai` | `human` | `either`.
+
+**A constraint, not a preference.** Some work genuinely cannot be done by an agent: it needs a
+credit card, a legal decision, physical access, or a judgment only the product owner can make.
+Recording that in prose ("the boundary is drawn at what needs a credit card versus what needs a
+`gcloud` session") is true, useful, and invisible to any filter.
+
+As a field it makes "what can I pick up right now?" answerable — and that query matters more as
+agents do more of the work. The interesting form is *everything assigned `ai` that is unblocked*.
+
+`either` means no constraint applies, not that nobody has decided yet.
+
+### `status:` — one vocabulary
+
+`Draft` | `Ready` | `In Progress` | `Built` | `Done`, as used by `story-map`. This is the full
+lifecycle; the backlog filters on the subset it cares about. Do not introduce a parallel
+vocabulary — a story is in exactly one of these states, wherever it is being read from.
 
 ## Story sizing guidelines
 

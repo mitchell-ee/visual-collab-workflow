@@ -42,7 +42,7 @@ PROPOSED NEW STORY
   Priority:      P1 (NOW lane — P0/P1 ambiguous on a board read;
                  defaulted to P1 per read-board-state.md Step 6, flag for
                  PM to confirm or raise)
-  Type:          Regular (because light_yellow sticky)
+  Type:          feature (because light_yellow sticky)
   Personas:      courier (from 🛵 emoji prefix)
   Draft title:   "Courier confirms ETA before pickup"
 
@@ -111,15 +111,15 @@ PROPOSED BACKBONE EXTENSION
 
   If accepted:
     1. Create story files STORY-0015 through STORY-0018
-    2. Create story-maps/activities/activity-06-post-resolution-follow-through.md
-       (ID: ACTIVITY-06, Order: 6, Personas: cx — seeded from the 🎧 prefix
+    2. Create story-maps/activities/activity-0006-post-resolution-follow-through.md
+       (id: ACTIVITY-0006, order: 6, personas: [cx] — seeded from the 🎧 prefix
        on the new column's header sticky) — the new activity's .md home
     3. Update sidecar with a new activity_header entry carrying its activity_ref
     4. Next refresh renders the new column header on the board
 ```
 
 When the new header carries more than one persona emoji, list all of them
-in the proposed `Personas:` field, in board order. The activity name comes
+in the proposed `personas` list, in board order. The activity name comes
 from the header text with the emoji prefix stripped (see
 `read-board-state.md` "Activity-header content parser").
 
@@ -131,13 +131,13 @@ A known activity header whose **emoji prefix** changed (added, removed, or
 reordered) while its activity name held steady is not a backbone rename —
 the PM re-marked who owns that step (e.g. a step that was courier-only is
 now a courier-to-eater handoff). Propose updating the activity file's
-`Personas:` field, not its `#` title:
+`personas` field, not its `title`:
 
 ```
 PROPOSED ACTIVITY OWNERSHIP UPDATE
-  ACTIVITY-03 "Handoff at door"
-    current Personas:  courier
-    board edit:        courier, eater   (header now reads 🛵 🍽️ Handoff at door)
+  ACTIVITY-0003 "Handoff at door"
+    current personas:  [courier]
+    board edit:        [courier, eater]   (header now reads 🛵 🍽️ Handoff at door)
 
   Rationale: The step gained a second owner — the eater now acts at the
   handoff (PIN entry). Suggested action: update Personas to "courier, eater".

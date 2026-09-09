@@ -112,16 +112,18 @@ the persona legend is derived from
 `product/personas/*.md` (the iteration README holds no map
 structure).
 
-### 3.1 Structural-only proposals — Priority and Type header edits
+### 3.1 Structural-only proposals — priority and type frontmatter edits
 
 These come from `read-board-state.md` Step 6 — a swim-lane move maps to
-`Priority`, a recolor maps to `Type`. Both are deterministic; neither
+`priority`, a recolor maps to `type`. Both are deterministic; neither
 needs the semantic pass; neither touches the board (the PM already moved
 or recolored the sticky — the board is already canonical).
 
 **`PROPOSED PRIORITY UPDATE` — `{story_id}: Priority {old} → {new}`:**
-- Read the story file. Replace the `**Priority**: {old}` header line
-  with `**Priority**: {new}`.
+- Read the story file. Replace the `priority: {old}` frontmatter value
+  with `priority: {new}`. Edit the frontmatter only — a pre-0.8.0 story
+  carrying a `**Priority**:` prose line is unmigrated: stop and tell the
+  PM to run `/ee-pm:setup`, rather than editing the prose copy.
 - Update the sidecar story entry's `swim_lane` to the new lane and
   `priority` to `{new}`.
 - A NOW landing whose new priority is ambiguous (moved in from NEXT or
@@ -129,10 +131,10 @@ or recolored the sticky — the board is already canonical).
   is whatever the PM confirmed in the §2 loop (default **P1**).
 
 **`PROPOSED TYPE UPDATE` — `{story_id}: fill {old} → {new}`:**
-- Read the story file. Add or replace the `**Type**: {Type}` header
-  line, where `{Type}` is the deterministic mapping of the new fill
-  color (`read-board-state.md` Step 6 color table). Insert it after the
-  `**Priority**` line if no `**Type**` line exists.
+- Read the story file. Add or replace the `type: {type}` frontmatter
+  value, where `{type}` is the deterministic mapping of the new fill
+  color (`read-board-state.md` Step 6 color table). Insert it after
+  `priority:` if no `type:` key exists.
 - Update the sidecar story entry's `fill_color` to the new color.
 
 ### 3.2 Semantic proposals — content updates and new stories
@@ -166,23 +168,27 @@ or recolored the sticky — the board is already canonical).
   order (sorted by the orphan's Miro item id if multiple new stories).
 - Slugify the draft title into a filename: lowercase, hyphenated,
   ASCII-only, truncate to ~40 chars at a word boundary.
-- Write `story-{NNNN}-{slug}.md` from `${CLAUDE_PLUGIN_ROOT}/skills/story-map/templates/story.md`. Fill in:
-  - `**Story ID**: {NNNN}`
-  - `**Priority**: {value}` — the value the PM confirmed in the §2 loop
+- Write `story-{NNNN}-{slug}.md` from `${CLAUDE_PLUGIN_ROOT}/skills/story-map/templates/story.md`. Fill in the frontmatter:
+  - `id: STORY-{NNNN}` — the full ref-id, not a bare number.
+  - `title: {draft title}`
+  - `iteration: {iteration-slug}`
+  - `priority: {value}` — the value the PM confirmed in the §2 loop
     (default **P1** for a NOW landing, per `read-board-state.md`
     Step 6).
-  - `**Type**: {Type}` — the deterministic mapping of the orphan's fill
-    color. Per `${CLAUDE_PLUGIN_ROOT}/skills/story-map/templates/story.md`, **omit this line entirely when the
-    mapping is `Regular`** (the default); write it only for a
-    non-Regular type.
-  - `**Personas**: {persona-slug}` — resolved from the emoji prefix by
+  - `type: {type}` — the deterministic mapping of the orphan's fill
+    color. **Omit the key entirely when the mapping is `feature`** (the
+    default); write it only for a non-`feature` type.
+  - `personas: [{persona-slug}]` — resolved from the emoji prefix by
     reverse-mapping `emoji → slug` over `product/personas/*.md`. If two
     persona files share an `emoji`, the prefix is ambiguous: ask the PM
     which persona rather than guessing.
-  - `**Status**: Draft`
-  - `**Labels**: {iteration-slug}` — area labels are theme-based and not
-    mechanically derivable; leave them for the PM.
-  - The `# {draft title}` H1.
+  - `status: Draft`
+  - `assignee:` — **omit.** Who can do the work is a PM judgment, not
+    something a sticky's position encodes; leave it for the PM.
+  - `size:` — **omit**, for the same reason.
+  - `labels: []` — area labels are theme-based and not mechanically
+    derivable; leave them for the PM.
+  - The `# {draft title}` H1 in the body.
   - Acceptance criteria and body left as TODO placeholders for the PM.
 - **Assign the canonical content** for the board sticky: the two-`<p>`
   form `<p>{emoji} STORY-{NNNN}</p><p>{short title}</p>`. The orphan was
@@ -365,9 +371,9 @@ supported types and the write each one performs:
    the board content is already canonical.
 2. **Structural Priority update (no flag)** — a swim-lane move into NEXT
    or LATER, where the reverse mapping is unambiguous. Update the
-   `**Priority**` line + sidecar `swim_lane` / `priority`.
-3. **Structural Type update (no flag)** — a recolor. Update / insert the
-   `**Type**` line + sidecar `fill_color`.
+   `priority:` frontmatter + sidecar `swim_lane` / `priority`.
+3. **Structural type update (no flag)** — a recolor. Update / insert the
+   `type:` frontmatter + sidecar `fill_color`.
 4. **NEW_STORY (Priority flag)** — Task A. Flag-walk the NOW-ambiguity
    Priority (PM confirms P1 or raises to P0), re-derive the
    `STORY-NNNN`, write the story file, rewrite the board sticky to

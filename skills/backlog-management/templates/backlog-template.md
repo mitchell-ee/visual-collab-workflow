@@ -9,18 +9,27 @@ Master index of all stories that have been created but not yet built. Stories ar
 
 ## Backlog
 
-| ID | Title | Priority | Iteration |
-|----|-------|----------|-----------|
-| STORY-NNNN | [Story title] | [P0-P3] | [iteration-name] |
-| STORY-NNNN | [Story title] | [P0-P3] | [iteration-name] |
+| ID | Title | Type | Pri | Size | Assignee | Status | Iteration |
+|----|-------|------|-----|------|----------|--------|-----------|
+| STORY-NNNN | [Story title] | [bug/feature/spike/ops/refactor/doc] | [P0-P3] | [XS-XL] | [ai/human/either] | [Draft/Ready/In Progress/Built/Done] | [iteration-name] |
+| STORY-NNNN | [Story title] | [bug/feature/spike/ops/refactor/doc] | [P0-P3] | [XS-XL] | [ai/human/either] | [Draft/Ready/In Progress/Built/Done] | [iteration-name] |
 
 ---
 
-## Priority Scale
+## Field definitions
 
-P0–P3; see [`story-management/reference/priority-scale.md`](../../story-management/reference/priority-scale.md)
-for the level definitions, the MoSCoW mapping, and how priorities map to story-map swim lanes.
-Do not restate the scale here — one definition, referenced everywhere.
+Every column mirrors a field in the story's frontmatter. **The story file is authoritative** — if
+a row and a story disagree, the story wins and the row is stale. Do not restate the definitions
+here; they live in one place each:
+
+| Column | Defined in |
+|---|---|
+| `ID` | [`story-management/reference/story-numbering.md`](../../story-management/reference/story-numbering.md) — `STORY-NNNN` for **every** type; no `RESEARCH-`/`SETUP-` prefixes |
+| `Type` | [`story-management`](../../story-management/SKILL.md) — `bug` \| `feature` \| `spike` \| `ops` \| `refactor` \| `doc`; what the work *produces*. A risk is **not** a story type — it is an assumption |
+| `Pri` | [`story-management/reference/priority-scale.md`](../../story-management/reference/priority-scale.md) — P0–P3, the MoSCoW mapping, and the story-map swim lanes |
+| `Size` | [`story-management`](../../story-management/SKILL.md) — XS–XL sizing guidelines |
+| `Assignee` | [`story-management`](../../story-management/SKILL.md) — `ai` \| `human` \| `either`; a *constraint* on who can do the work, not a preference |
+| `Status` | [`story-management`](../../story-management/SKILL.md) — Draft \| Ready \| In Progress \| Built \| Done |
 
 ---
 
@@ -29,3 +38,7 @@ Do not restate the scale here — one definition, referenced everywhere.
 - Stories enter the backlog when created and leave it when built and released.
 - Full story details (acceptance criteria, estimates, etc.) live in the story files.
 - Iteration reflects where discovery/specification happened, not when it will be built.
+- **Research is not a separate backlog.** An open question needing investigation is `type: spike`
+  in this list — it has a priority, an owner, and a definition of done like anything else. A
+  project holding a second `research-backlog.md` has two things to keep prioritized against each
+  other, and no way to see them in one order.

@@ -230,9 +230,9 @@ field; the parsed activity name seeds its `#` title (Task C).
 11. **discovery_content_changed** — a known assumption whose content hash
     differs from the sidecar's.
 
-Green is also the story-`Type` "Refactor" sticky color — the
+Green is also the story-`type` `refactor` sticky color — the
 disambiguator is **shape**: a green *sticky* (palette name `light_green`)
-is a Refactor story, a green *rounded rectangle* (green hex fill) is an
+is a `refactor` story, a green *rounded rectangle* (green hex fill) is an
 assumption. Classify on shape first, then color.
 
 ### Missing-from-board (any role)
@@ -280,7 +280,7 @@ Produce a structured object the user (and `interpret-changes.md`) can read:
       "story_id": "STORY-0005",
       "from_fill_color": "light_yellow",
       "to_fill_color": "cyan",
-      "implied_type": {"from": "Regular", "to": "Infrastructure"}
+      "implied_type": {"from": "feature", "to": "ops"}
     },
     {
       "state": "orphan_sticky",
@@ -321,7 +321,7 @@ Board changes since last sync (2026-05-10 18:42):
     CONTENT CHANGED (1):
       STORY-0009  parsed short title differs — board has edited text
     RECOLORED (1):
-      STORY-0005  light_yellow → cyan  (Type: Regular → Infrastructure)
+      STORY-0005  light_yellow → cyan  (type: feature → ops)
     ORPHAN STICKIES (1):
       [light_yellow] "🛵 Courier confirms ETA before pickup"
         at Courier picks up / NOW — looks like a new story
@@ -338,24 +338,29 @@ Then ask: "Apply structural changes (moves, recolors) to the repo? Run semantic 
 On approval for structural-only changes: update the affected story markdown headers (`Priority` for swim-lane moves, `Type` for recolors) and update sidecar `expected_*` fields. Do NOT auto-apply content changes or discovery-layer changes — those always route through `interpret-changes.md`.
 
 **Swim lane → priority is lossy.** The forward mapping collapses two priorities into NOW: P0→NOW, P1→NOW, P2→NEXT, P3→LATER. Reversing it, NEXT→P2 and LATER→P3 are unambiguous, but NOW could be either P0 or P1. Resolve a story that landed in NOW this way:
-- If the story's current `Priority` is already P0 or P1, leave it unchanged — a move within or into NOW carries no signal to change it.
+- If the story's current `priority` is already P0 or P1, leave it unchanged — a move within or into NOW carries no signal to change it.
 - If it moved into NOW from NEXT or LATER (so its priority was P2 or P3), default the new priority to **P1** and flag it in the diff summary, so the PM can promote it to P0 if that's what they meant.
 
-**Recolor → Type is deterministic.** A `recolored` sticky is a story-`Type` reclassification. Map the new fill color to a `Type` via the `create-story-map.md` color table — `light_yellow`→Regular, `cyan`→Infrastructure, `violet`→Spike, `light_blue`→Quality, `light_orange`→Risk, `red`→Bug, `light_green`→Refactor, `gray`→Doc — and propose the story-file edit:
+**Recolor → type is deterministic.** A `recolored` sticky is a story-`type` reclassification. Map the new fill color to a `type` via the `create-story-map.md` color table — `light_yellow`→feature, `violet`→spike, `red`→bug, `light_green`→refactor, `cyan`→ops, `gray`→doc — and propose the story-file edit:
 
 ```
 PROPOSED TYPE UPDATE (structural)
   STORY-0005  "Courier flags pickup issue with chip-list reason"
     Fill color changed:  light_yellow  →  cyan
-    Type mapping:        cyan → Infrastructure
+    Type mapping:        cyan → ops
 
   Proposed edit (story-0005-courier-flag-pickup-issue.md):
-    Add/replace header line:  **Type**: Infrastructure
-    (insert after the **Priority** line if no Type line exists)
+    Add/replace frontmatter key:  type: ops
+    (insert after priority: if no type: key exists)
 
   On accept, also update sidecar STORY-0005 entry:
     fill_color: light_yellow → cyan
 ```
+
+`light_orange` is **not** in the table — it was the pre-0.8.0 Risk color, and a risk is an
+assumption object, not a story. A sticky recolored to `light_orange` therefore falls through to
+the unknown-color path below; consider whether the PM meant to raise an assumption (see
+`assumption-map`) and ask rather than inventing a story type.
 
 The mapping is deterministic, so this is a structural-only proposal — it does not need the semantic pass. If the observed color is not in the table, emit a warning and route the sticky to `interpret-changes.md` instead. A `moved_and_changed` sticky that includes a recolor axis produces this proposal alongside the others.
 

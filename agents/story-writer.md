@@ -29,7 +29,8 @@ title:       {one-line title}
 personas:    {persona-slug}[, {persona-slug}...]
 activity:    {backbone activity this story sits under, if known}
 priority:    P0 | P1 | P2 | P3
-type:        Regular | Infrastructure | Spike | Quality | Risk | Bug | Refactor | Doc
+type:        bug | feature | spike | ops | refactor | doc
+assignee:    ai | human | either
 epic:        epic-{NNNN}-{slug} | null
 intent:      {1–2 line statement of what this story delivers and why}
 source_refs: {paths — solution brief, synthesis section, opportunity id}
@@ -44,7 +45,7 @@ If the stub is missing required fields (`story_id`, `slug`, `title`, `intent`, `
 ## What the worker does
 
 1. Loads the `story-management` skill via the `Skill` tool and follows **Mode 1 (Write New Story)** for this one stub — Mode 1 owns the AC format, persona phrasing, sizing, and frontmatter rules.
-2. Expands the stub: writes the user-story statement, full Given-When-Then acceptance criteria (happy path, error/failure, edge, non-functional), assigns size, and attaches any `prototype_refs` the stub named.
+2. Expands the stub: writes the user-story statement, full Given-When-Then acceptance criteria (happy path, error/failure, edge, non-functional), assigns size, and attaches any `prototype_refs` the stub named. `type` and `assignee` are **carried through from the stub, never invented** — both are plan-phase judgments (what the work produces; whether an agent can do it at all), and the worker echoes them into the frontmatter and the receipt so the main thread can build the backlog index without re-reading bodies. A stub missing either is `precondition-unresolved`.
 3. Writes the single story file to `out_path` atomically (write to `.tmp`, rename).
 4. Returns a one-line receipt. **Does not** return the story body.
 
@@ -70,6 +71,8 @@ personas:        {resolved persona slugs}
 activity:        {activity, or "unassigned"}
 priority:        {priority}
 size:            {XS | S | M | L | XL}
+type:            {bug | feature | spike | ops | refactor | doc}
+assignee:        {ai | human | either}
 ac_count:        {number of acceptance criteria written}
 split_suspected: false | true ({one-line reason if true})
 notes:           {one-line freeform, e.g. "non-functional AC covers WCAG + latency"}

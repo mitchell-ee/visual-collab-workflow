@@ -182,6 +182,59 @@ Tell the user:
 - Candidate solutions count + recommended next pick (still PM's call).
 - Inbox candidate output path and count.
 - Suggested next step: review candidate solutions, promote one or more to the OST (creates `solution-{NNNN}-*.md` with `Status: Proposed`), then commit to pursue one (flip to `Status: Committed`) — that flip materializes the inline assumptions for that solution as `assumption-{NNNN}-*.md` files under `product/assumptions/`, ready for `/assumption-map create from solution-{NNNN}`. Then `opportunity-tree promote-from-inbox` to land adjacent candidates; then `story-map`.
+- Whether the transcripts were offered to context-mesh, and what the PM chose (§11). If no
+  `context-index.md` exists, say nothing about the mesh at all.
+
+### 11. Offer the transcripts to context-mesh (only if it is installed)
+
+**Skip this whole step unless `context-index.md` exists at the root of the tree containing
+`product/`.** That file is what makes this a context-mesh domain. Absent, ee-pm stands alone and
+nothing here applies — do not create the index, do not mention the mesh, and do not treat its
+absence as a problem to fix. This is the same detect-and-degrade rule as `framework-setup` §4;
+it is deliberately identical, not a variant.
+
+**Why this step exists.** A discovery interview is worth ingesting **twice, deliberately**: once
+here, to sharpen *this* iteration, and once into the mesh, to update what the org durably
+believes — personas, product strategy, the OST. The boundary is that **ee-pm owns the iteration;
+context-mesh owns what survives it.**
+
+The second ingestion currently depends on a human remembering it, and the person who just
+finished synthesis has already got what they came for. That is the whole weakness this step
+addresses: it puts the option in front of the PM **at the moment of highest context**, while the
+transcripts are still in hand.
+
+**What to do:**
+
+1. Name the transcripts just synthesized — the files under
+   `product/iterations/{iteration}/interviews/`.
+2. **Resolve the mesh's intake path from `context-index.md`, do not assume one.** The index is
+   the mesh's own declaration of where things go; read it and use what it names. If it does not
+   declare an intake location for raw research, say so and ask the PM where it should go rather
+   than guessing a path — a transcript copied to the wrong place is worse than one not copied,
+   because it looks ingested and is not.
+3. **Offer** to copy them there — an explicit ask the PM answers.
+4. If the PM accepts, copy them and set each one's `source_ref` to the ee-pm interview path
+   (`product/iterations/{slug}/interviews/{file}.md`), so the two provenance records link in one
+   direction.
+5. If the PM declines, say nothing further. Do not ask again on the next run.
+
+**A prompt, not automation.** Never push transcripts into the mesh on your own initiative. Doing
+so would make ee-pm write into another tool's staging area unasked, and would make org-durable
+material the PM may have wanted to stay iteration-local. The human decides; this skill only makes
+the option visible at the one moment it is cheap to take.
+
+**What the mesh may and may not touch.** Stated here so this step is not read as widening the
+boundary:
+
+- The mesh **never reads iteration artifacts.** Everything under `product/iterations/{slug}/` is
+  invisible to it — `synthesis.md`, `decisions.md`, `stories/`, `story-maps/`, `epics/`,
+  `prototypes/`. In particular it never *writes* `synthesis.md`: that file is generated from the
+  interviews, so anything written there is lost on the next synthesis run.
+- The mesh **may** write to `product/opportunity-solution-tree/inbox/` (via a candidate block,
+  which `promote-from-inbox` then walks like any other) and to product-scope files such as
+  `product/personas/`.
+- The mesh **never allocates an ee-pm ID.** Resolution (a) in `promote-from-inbox` does that,
+  which is exactly why the inbox is the seam.
 
 ## Quality checklist
 
@@ -194,6 +247,8 @@ Tell the user:
 - [ ] Chosen opportunity reference is present in synthesis.md
 - [ ] Open questions captured for the PM
 - [ ] No separate solution/assumption files created at this step — those materialize on PM promotion/commit
+- [ ] Transcripts offered to context-mesh **if and only if** `context-index.md` exists; the offer
+      was a prompt the PM answered, never an automatic copy
 
 ## Success criteria
 

@@ -3,13 +3,42 @@ name: LLM Developer
 description: Streamlined stories with high-level acceptance criteria. Best for LLM-assisted development where the AI infers implementation details from context.
 ---
 
-# User Story: [Story Title]
+> **The frontmatter above describes this template, not your story.** Do not copy it. A story
+> file begins with the block below, and carries no other frontmatter.
 
-**Story ID**: [Number]
-**Iteration**: [iteration-name]
-**Priority**: [P0/P1/P2/P3]
-**Status**: [Draft/Ready/Built]
-**Labels**: [iteration-name], [persona-name], [feature-area], [llm-dev]
+---
+
+```yaml
+---
+id: STORY-NNNN            # STORY-NNNN for every type — no RESEARCH-/SETUP- prefixes
+title: [Story title]
+iteration: [iteration-name]
+priority: P0 | P1 | P2 | P3
+size: XS | S | M | L | XL
+status: Draft | Ready | In Progress | Built | Done
+type: bug | feature | spike | ops | refactor | doc
+assignee: ai | human | either
+labels: [[persona-name], [feature-area], llm-dev]
+# optional:
+# epic: epic-NNNN-slug
+# solution: SOL-NNNN
+# opportunity: OPP-NNNN
+# prototype_refs:
+#   - prototypes/[file].png
+---
+```
+
+Field definitions live in [`story-management/SKILL.md`](../SKILL.md) and
+[`reference/story-numbering.md`](../reference/story-numbering.md) — one definition each, never
+restated in a story.
+
+**These fields appear in frontmatter only.** Do not also write them as prose headers under the
+title: a second copy is a third thing to keep in sync (frontmatter, backlog row, prose) and the
+prose is the copy that rots, because a field update naturally touches frontmatter and forgets it.
+
+---
+
+# User Story: [Story Title]
 
 ## User Story
 As a [general persona - e.g., "Conference Attendee", "Conference Organizer"],
@@ -76,13 +105,13 @@ So that [benefit/outcome].
 [Other stories or capabilities that must exist for this story to be built]
 
 ## Estimate
-**Size**: [XS/S/M/L/XL]
 **Confidence**: [High/Medium/Low]
 
 **Reasoning**: [Brief explanation of size estimate and any factors affecting confidence]
 
+*(Size itself is `size:` in frontmatter — not repeated here.)*
+
 ## Metadata
-**Iteration**: [iteration-name]
 **Created**: [YYYY-MM-DD]
 **Last Updated**: [YYYY-MM-DD]
 **Build Date**: [YYYY-MM-DD - populated when status changes to Built]

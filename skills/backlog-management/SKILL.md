@@ -9,6 +9,15 @@ description: Manage product backlog including adding stories, removing stories, 
 
 This skill manages the product backlog stored in `product/backlog.md`. It supports adding new stories, removing obsolete stories, viewing/filtering the backlog, and updating story priorities. Stories carry optional `epic:` frontmatter — the backlog surfaces this as a filter and as a group-by-epic render toggle (no structural change to the backlog file itself).
 
+**One backlog, one artifact shape.** Every item is a story, whatever kind of work it takes — a
+feature, a bug, a spike, an ops task. A project that has grown a second list
+(`research-backlog.md` is the common one) should fold it in as `type: spike` rather than keep two
+things to prioritize against each other.
+
+**The story file is authoritative.** `Type`, `Pri`, `Size`, `Assignee`, and `Status` live in both
+the index row and the story's frontmatter. When they disagree, the story wins and the row is
+stale — never the other way round.
+
 ## Modes
 
 ### Mode 1: Add Story
@@ -18,11 +27,14 @@ Add a new story to the backlog.
 **Workflow:**
 1. Read current backlog: `product/backlog.md`
 2. Validate story has required fields:
-   - Story ID (STORY-NNNN format)
+   - Story ID (`STORY-NNNN` format — for **every** type; a `RESEARCH-`/`SETUP-` prefix is drift,
+     see [`story-numbering.md`](../story-management/reference/story-numbering.md))
    - Title
    - Description
    - Priority (P0, P1, P2, P3)
-   - Status (typically "Backlog" for new stories)
+   - Status (typically "Draft" or "Ready" for new stories)
+   - Type (`bug`, `feature`, `spike`, `ops`, `refactor`, `doc`)
+   - Assignee (`ai`, `human`, `either`)
 3. Check for duplicate story IDs
 4. Insert story in correct priority order within the appropriate status section
 5. Update backlog file
@@ -32,7 +44,8 @@ Add a new story to the backlog.
 - Story ID or generate next available ID
 - Story title and description
 - Priority level
-- Optional: Epic, tags, dependencies
+- Type and assignee (read from story frontmatter; ask the PM if the story does not carry them)
+- Optional: Epic, size, tags, dependencies
 
 ### Mode 2: Remove Story
 
@@ -59,8 +72,13 @@ View backlog with optional filtering.
 2. Apply filters if specified:
    - By priority (P0, P1, P2, P3). A backlog still using the legacy Critical/High/Medium/Low words
      has not been migrated — filter on them if present, and tell the PM to run `/ee-pm:setup`.
-   - By status (Backlog, In Progress, Blocked)
+   - By status (Draft, Ready, In Progress, Built, Done)
+   - By type (`bug`, `feature`, `spike`, `ops`, `refactor`, `doc`)
+   - By assignee (`ai`, `human`, `either`) — the query this field exists for is
+     **"everything assigned `ai` that is unblocked"**, i.e. what an agent can pick up right now.
+     Treat `either` as matching both `ai` and `human` filters.
    - By epic (reads the `epic:` frontmatter field on each story)
+   - By size
    - By iteration
    - By tag
 3. Support a **group-by-epic** toggle: when enabled, render stories clustered under their epic headings; stories without an epic are rendered under "(no epic)".
@@ -92,9 +110,12 @@ Change priority of existing story.
 ## Quality Checklist
 
 ### Story Addition
-- [ ] Story ID follows STORY-NNNN format
+- [ ] Story ID follows `STORY-NNNN` format, with no type prefix
 - [ ] No duplicate story IDs
 - [ ] Priority is valid (P0, P1, P2, P3)
+- [ ] Type is valid (`bug`, `feature`, `spike`, `ops`, `refactor`, `doc`) and `story` is **not** used as a type
+- [ ] Assignee is valid (`ai`, `human`, `either`)
+- [ ] Row values match the story file's frontmatter
 - [ ] Story title is clear and concise
 - [ ] Story description includes acceptance criteria or sufficient detail
 - [ ] Story inserted in correct priority order
@@ -128,6 +149,13 @@ Change priority of existing story.
 - `${CLAUDE_PLUGIN_ROOT}/skills/backlog-management/templates/backlog-template.md` (ships with the plugin, not in the user's project) - the required structure for
   `product/backlog.md`. Use it when creating the backlog for the first time, and follow its
   column order when adding rows.
+
+**Field definitions:**
+- `type`, `assignee`, `size`, and `status` are defined once in
+  [`story-management/SKILL.md`](../story-management/SKILL.md) ("Optional frontmatter fields" and
+  the sizing guidelines). Never restate them here.
+- ID format is defined once in
+  [`story-management/reference/story-numbering.md`](../story-management/reference/story-numbering.md).
 
 **Priority scale:**
 - P0–P3, defined once in
