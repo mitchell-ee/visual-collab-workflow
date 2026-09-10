@@ -245,6 +245,18 @@ machine-read these files.
 
 `project_id` is what every tool call needs; `project_url` is the durable `open_url` a human follows. Never record a `serve_url`.
 
+**No migration ships for this shape change** (0.9.0). A pre-0.9.0 sidecar has no `project_id` and
+one field doing the `views`/`variations` job, but nothing can be migrated *from*: `project_id` is
+a server-side UUID that exists nowhere in the repo, and whether a run produced real alternatives
+is not recoverable from a file that never recorded it. Both would have to be guessed, and this
+skill's own rule is that a guessed value gets certified by the check meant to catch it.
+
+The file is also **regenerated on the next import**, unlike the hand-authored artifacts the other
+0.9.0 migrations convert. So the upgrade path is: run `import` mode once and the sidecar is
+rewritten in the current shape. If a stale sidecar is encountered before then, treat a missing
+`project_id` as "project not yet linked" and re-resolve it with `list_projects` rather than
+failing.
+
 When a screen *did* produce alternatives, `variations` is a list of them and `chosen_variation` names the one selected, with the rejection rationale in the imported README. When it did not, `variations` carries the reason and `chosen_variation` is **absent**.
 
 ## Comparison to `magic-patterns`
