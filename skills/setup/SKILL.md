@@ -184,6 +184,8 @@ setup. It is not the thing that selects migrations.
 | `0.8.0-story-frontmatter.md` | prose | a story lacks `type`/`assignee`/`size`, a story is typed `Risk`, `backlog.md` uses the pre-0.8.0 columns, or a second backlog file exists | `0.8.0-story-frontmatter.sh` |
 | `0.9.0-assumption-frontmatter.sh` | script | any `product/assumptions/assumption-*.md` has no frontmatter (metadata in `**Field**:` prose headers) | — |
 | `0.9.0-assumption-frontmatter.md` | prose | an assumption lacks `solution:`, or a risk is still filed as a story | `0.9.0-assumption-frontmatter.sh` |
+| `0.9.0-ost-frontmatter.sh` | script | any `product/opportunity-solution-tree/{outcomes,opportunities,solutions}/*.md` has no frontmatter (metadata in `**Field**:` prose headers) | — |
+| `0.9.0-ost-frontmatter.md` | prose | an OST file set both parent keys, or an opportunity/solution has no parent | `0.9.0-ost-frontmatter.sh` |
 
 *(Filenames in the first column are relative to `<plugin>/skills/setup/migrations/`; the paths in
 "Applies when" are project data, relative to `<root>`. This table grows as migrations are added. A
@@ -241,6 +243,10 @@ migration the PM declined — must not be able to certify a project as current.
 | Assumption type vocabulary | every assumption `type:` is one of `desirability`/`viability`/`feasibility`/`usability`/`ethical`, lowercase. `type:` drives sticky colour, so an unrecognised value renders wrong rather than failing loudly |
 | `relates_to` resolves | every assumption `relates_to:` names a `STORY-{NNNN}` or `ACTIVITY-{NNNN}` that exists. A **missing** `relates_to:` is correct and must not fail — it means "assumption map only", the normal case. A dangling one means the story or activity was deleted |
 | Risks are not stories | no story file's body reads as a bare hypothesis with no acceptance criteria and no size. Combined with the retired-`Risk`-type check above, this catches a risk that was filed as a story before 0.9.0 |
+| OST frontmatter | every `product/opportunity-solution-tree/{outcomes,opportunities,solutions}/*.md` starts with `---` and carries its metadata as frontmatter, not `**Field**:` prose headers |
+| One parent key | no OST file carries `parent_outcome:` or `parent_opportunity:`. There is one `parent:`, and the ref-id prefix says what the parent is |
+| OST parents resolve | every opportunity and solution has a `parent:` naming a file that exists; no outcome has one. A dangling or absent parent means the node will not render |
+| Solutions attach to leaves | no solution's `parent:` names an opportunity that other opportunities also name as their `parent:`. Solutions attach only to leaf opportunities — a solution on a non-leaf is a structural error, not a layout quirk |
 
 **Three storage patterns at once is the shape to watch for.** A drifting backlog holds reference
 rows, self-contained prose items, *and* a separate file — each added by someone solving a real

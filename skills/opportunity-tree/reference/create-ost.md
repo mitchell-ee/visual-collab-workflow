@@ -55,7 +55,7 @@ assumption_test.x = solution.x + 480
 
 Where `solution_offset` defaults to **480 px** — the same cross-type gap as outcome→opportunity. For a single-tier tree (`max_opportunity_depth = 1`): solution.x = 480 + 480 + 0 + 480 = 1440, assumption_test.x = 1920. Canonical column positions are preserved. For a depth-2 tree: solution.x = 480 + 480 + 320 + 480 = 1760. The solution column moves right as `max_opportunity_depth` grows; existing single-tier boards are unaffected.
 
-**Solutions attach only to leaf opportunities** (an opportunity is a leaf when no other opportunity declares it as `Parent Opportunity`). A solution attached to a non-leaf opportunity is a structural error and must be flagged for PM resolution — not silently accepted.
+**Solutions attach only to leaf opportunities** (an opportunity is a leaf when no other opportunity names it in its `parent:`). A solution attached to a non-leaf opportunity is a structural error and must be flagged for PM resolution — not silently accepted.
 
 ## 2a. Board title
 
@@ -189,7 +189,7 @@ Key changes from the pre-multi-tier schema:
 - `solution` and `assumption_test` x are *derived* from `outcome.x + outcome_to_opportunity_gap + opportunity_pitch × (max_opportunity_depth - 1) + solution_offset` (and `+ 480` for tests). They are written to `x_levels` for fast lookup but recomputed on every render. For `max_opportunity_depth = 1` the formula collapses to the canonical 1440 / 1920.
 - `max_opportunity_depth` is the deepest `opportunity_depth` observed across all opportunity nodes. Required so the solution column position is reconstructible from the sidecar alone.
 - Every `type: "opportunity"` node carries `opportunity_depth: N` (1 = direct child of outcome).
-- Solutions only attach to **leaf opportunities** (no other opportunity declares them as `Parent Opportunity`). Solutions on non-leaf opportunities are a structural error — flag for PM resolution.
+- Solutions only attach to **leaf opportunities** (no other opportunity names them in its `parent:`). Solutions on non-leaf opportunities are a structural error — flag for PM resolution.
 - `items.title` records the board-title `text` item (§2a) — board chrome, not a tree node. Sidecars written before the title convention have no `items` block; the renderer adds the title on the next render and back-fills `items.title`.
 
 Whenever the skill or any response references the board, include `board_url` so it's one click from Claude Code to the live board.

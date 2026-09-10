@@ -78,14 +78,22 @@ The tree is **not** per-iteration. Iteration discovery contributes evidence and 
 
 ### File formats
 
+OST objects use **YAML frontmatter**, like every other object rendered to a Miro board (stories
+and activities since 0.8.0, assumptions since 0.9.0). Board objects are machine-read by more than
+one skill and written back by absorb; prose headers cannot carry that reliably. Pre-0.9.0 files
+used `**Field**:` headers — the `0.9.0-ost-frontmatter.sh` migration converts them.
+
 **outcome-{NNNN}-{slug}.md**
 ```
-# Outcome: {title}
+---
+id: OUTCOME-{NNNN}
+title: {title}
+metric: {specific metric being moved}
+target: {delta}
+timeframe: {by when}
+---
 
-**ID**: OUTCOME-{NNNN}
-**Metric**: {specific metric being moved}
-**Target**: {delta}
-**Timeframe**: {by when}
+# Outcome: {title}
 
 ## Framing
 {short paragraph describing why this outcome was chosen and which side of the
@@ -94,14 +102,16 @@ product/platform it serves}
 
 **opportunity-{NNNN}-{slug}.md**
 ```
-# Opportunity: {title}
+---
+id: OPP-{NNNN}
+title: {title}
+parent: OUTCOME-{NNNN}     # or OPP-{NNNN} for a deeper opportunity — see "One parent key"
+evidence_strength: Strong | Moderate | Weak
+persona: {persona}
+status: Open | Exploring | Descoped
+---
 
-**ID**: OPP-{NNNN}
-**Parent Outcome**: OUTCOME-{NNNN}        # for a depth-1 opportunity (direct child of an outcome)
-**Parent Opportunity**: OPP-{NNNN}        # for a deeper opportunity (child of another opportunity). Exactly one of Parent Outcome or Parent Opportunity is set.
-**Evidence Strength**: Strong | Moderate | Weak
-**Persona**: {persona}
-**Status**: Open | Exploring | Descoped
+# Opportunity: {title}
 
 ## Description
 {2–4 sentences describing the customer need, pain, or desire}
@@ -116,21 +126,51 @@ product/platform it serves}
 
 **solution-{NNNN}-{slug}.md**
 ```
-# Solution: {title}
+---
+id: SOL-{NNNN}
+title: {title}
+parent: OPP-{NNNN}
+status: Proposed | Testing | Committed | Shipped | Rejected
+shaped_by_iteration: {iteration-slug}   # set when the solution was promoted from a synthesis
+---
 
-**ID**: SOL-{NNNN}
-**Parent Opportunity**: OPP-{NNNN}
-**Status**: Proposed | Testing | Committed | Shipped | Rejected
-**Shaped by iteration**: {iteration-slug}   # set when the solution was promoted from a synthesis
+# Solution: {title}
 
 ## Description
 {1–3 sentences}
 
 ## Tests
-- ASSUMPTION-{NNNN}: {one-line description}   # populated after the Status: Committed flip materializes assumption files
+- ASSUMPTION-{NNNN}: {one-line description}   # populated after the status: Committed flip materializes assumption files
 ```
 
-**Status lifecycle and the commitment trigger.** A solution lands on the OST at `Status: Proposed` (created when the PM promotes a candidate from synthesis or branches via OST absorb). Flipping to `Status: Committed` is the team's commitment to pursue. **That flip is also the materialization trigger for assumption files**: read the inline assumptions for this solution in `{shaped-by-iteration}/synthesis.md` (`### SOL-candidate-*` block) and write each one as `product/assumptions/assumption-{NNNN}-{slug}.md`, then list them under `## Tests` here. After materialization, the next `/assumption-map create from SOL-{NNNN}` renders the 2×2 cleanly. Other transitions (`Testing` → `Shipped` / `Rejected`) do not materialize new files; see `assumption-map` SKILL for downstream behavior.
+**Status lifecycle and the commitment trigger.** A solution lands on the OST at `status: Proposed` (created when the PM promotes a candidate from synthesis or branches via OST absorb). Flipping to `status: Committed` is the team's commitment to pursue. **That flip is also the materialization trigger for assumption files**: read the inline assumptions for this solution in the `shaped_by_iteration` iteration's `synthesis.md` (`### SOL-candidate-*` block) and write each one as `product/assumptions/assumption-{NNNN}-{slug}.md`, then list them under `## Tests` here. After materialization, the next `/assumption-map create from SOL-{NNNN}` renders the 2×2 cleanly. Other transitions (`Testing` → `Shipped` / `Rejected`) do not materialize new files; see `assumption-map` SKILL for downstream behavior.
+
+### One parent key
+
+**`parent:` holds the ref-id of the node above, whatever its type.** The prefix already says what
+that type is — `OUTCOME-0001`, `OPP-0003`, `SOL-0007` — so a second key naming the type would be
+redundant, and two mutually exclusive keys (`parent_outcome:` / `parent_opportunity:`) would make
+every reader branch before it can walk up the tree.
+
+| Object | `parent:` holds |
+|---|---|
+| Outcome | *(absent — outcomes are roots)* |
+| Opportunity, depth 1 | `OUTCOME-{NNNN}` |
+| Opportunity, deeper | `OPP-{NNNN}` (its parent opportunity) |
+| Solution | `OPP-{NNNN}` (always a **leaf** opportunity) |
+
+This matches the sidecar, which has always recorded a single `parent_ref` — the file and its
+sidecar now agree instead of the file splitting one relationship across two possible keys.
+
+**An assumption's parent is not this key.** Assumptions live in `product/assumptions/` and carry
+`solution: SOL-{NNNN}`; they are not OST nodes and never appear in an OST file's `parent:`. See
+`assumption-map`.
+
+**Depth is not a file field.** An opportunity's depth is computed by walking `parent:` up to the
+outcome. Putting it in the `.md` would give two sources for one fact, and re-parenting would have
+to rewrite every descendant. (The sidecar's `opportunity_depth` is a different thing — rendered
+layout state, derived at render time to compute the x column, the same way the story-map sidecar
+records position.)
 
 **assumption-{NNNN}-{slug}.md** (in `product/assumptions/`, alongside the tree — not inside it)
 
@@ -204,7 +244,7 @@ For example: `<strong>OPP-0001</strong><br>ETA trust — the promise time drifts
 - **Root** — single project-level node anchoring the tree at column 0. Its `ref_id` is `PRODUCT-{SLUG}`, where `{SLUG}` names the product (uppercase, e.g. `PRODUCT-ACME`); it is the one ref-id that is not numbered, since there is only ever one. Absorb identifies it by `type: root`, not by name. Larger (~360×160), peach fill (`#ffd6cc`) so it reads as a parent layer over the white background. Vertically centered on the leaf-range midpoint. Optional — skip when the tree has only one outcome.
 - **Outcomes** — one column to the right of root (~320×140). Each outcome is vertically centered on the span of its child opportunities. Multiple outcomes stack vertically, separated by an outcome gutter so subtrees don't crowd.
 - **Opportunities** — one or more nested tiers between outcome and solution (~260×110, blue `#cce5ff` at every tier). Tier 1 (direct child of an outcome) sits at the canonical opportunity column (x=960 with defaults: `outcome.x + outcome_to_opportunity_gap`, where the gap is 480 px). Each additional tier cascades right by `opportunity_pitch` (default 320 px) — depth-2 at x=1280, depth-3 at x=1600. Horizontal position is the only depth cue — color, shape, and size are uniform across tiers. Vertically positioned so each is centered on its own subtree.
-- **Solutions** — next column (~220×90). Solutions attach **only to leaf opportunities** (an opportunity is a leaf when no other opportunity declares it as `Parent Opportunity`). All solutions in a tree align in a single column — the column position is derived from the deepest opportunity branch, not from each solution's own parent depth. Solutions sit at their own leaf-slot y (one solution per slot at the within-group pitch). The parent opportunity is centered on its solutions' y-range.
+- **Solutions** — next column (~220×90). Solutions attach **only to leaf opportunities** (an opportunity is a leaf when no other opportunity names it in its `parent:`). All solutions in a tree align in a single column — the column position is derived from the deepest opportunity branch, not from each solution's own parent depth. Solutions sit at their own leaf-slot y (one solution per slot at the within-group pitch). The parent opportunity is centered on its solutions' y-range.
 - **Assumption tests** — rightmost column (~200×80). Aligned vertically with their parent solution.
 
 **Coordinate rule (see `<skill>/reference/create-ost.md`):** the within/between rule applies **at every column** (opportunity, solution, assumption), not just at outcome boundaries:
@@ -259,7 +299,7 @@ When recomputing positions for any new or moved node, re-run the full layout alg
 
 **Semantic interpretation pass:**
 
-- **Re-parented solution** → propose updating `Parent Opportunity`; ask whether the old opportunity should list this solution as "Alternative framing considered."
+- **Re-parented solution** → propose updating `parent:`; ask whether the old opportunity should list this solution as "Alternative framing considered."
 - **Orphan opportunity-shaped sticky** → propose new opportunity file with draft content; ask for persona and evidence strength.
 - **Connector between two opportunities** → ask if the human is merging them or marking a relationship.
 

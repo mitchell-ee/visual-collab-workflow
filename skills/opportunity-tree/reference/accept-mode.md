@@ -60,13 +60,13 @@ For each entry `{ref_id}: title "..." → "..."`:
 ### 3.2 `## Structural` — re-parents, new nodes, deletions, reattachments
 
 **Re-parented `{ref_id}: {old} → {new}`:**
-- Pick the right parent field based on the new parent's type: `**Parent Outcome**` for an outcome parent, `**Parent Opportunity**` for an opportunity parent, `**Parent Solution**` for a solution parent. Only one is set at a time per `SKILL.md` §"File formats."
+- Set `parent:` to the new parent's ref-id. One key regardless of the parent's type — the prefix (`OUTCOME-`/`OPP-`) carries that, per `SKILL.md` §"One parent key". There is no branch to pick here and no second key to clear.
 - Update the sidecar entry's `parent_ref` to `{new}`.
 - For opportunity re-parents that cross tiers, recompute `opportunity_depth` for the moved node and propagate to descendants per `interpret-changes.md` §2.8. Bump or decrement `max_opportunity_depth` if appropriate.
 
 **Reattached `{ref_id}`:**
 - Remove `attached` and `detached_on` from the sidecar entry.
-- Pick the right parent field based on the new parent's type (same rule as Re-parented above). Set `parent_ref` to the new connector-derived parent.
+- Set `parent:` to the new connector-derived parent's ref-id (same rule as Re-parented above), and the sidecar entry's `parent_ref` to match.
 - No MD content changes — the file body was preserved through detachment.
 - If the reattached node is an opportunity whose new parent's depth differs from its pre-detachment parent's depth, recompute `opportunity_depth` and propagate to descendants per §2.8, same as Re-parented.
 
