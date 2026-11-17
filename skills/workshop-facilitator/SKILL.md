@@ -39,7 +39,7 @@ ITERATION (one cycle)
   5. solution shaping                        facilitator-led conversation, not a skill
   6. story-management (Mode 4, seed)         v1 story set from solution brief + synthesis
                                              plan in-thread → PM approves breakdown →
-                                             fan out story-writer per stub (parallel, bg)
+                                             seed-stories workflow (story-writer per stub)
   7. story-map (create)                  story-map v1 on Miro, rendered from v1 stories
                                              → main thread spawns board-builder (background)
      ⇅ magic-patterns (stretch; stub today) prototype pass

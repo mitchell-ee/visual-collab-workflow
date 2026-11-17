@@ -1,5 +1,5 @@
 ---
-description: Architecture notes for the EE PM Workflow worker agents — not a spawnable agent. Documents the worker inventory, model-matching rationale, and the two-call approval split.
+description: Architecture notes for the EE PM Workflow worker agents — not a spawnable agent. Documents the worker inventory, the seed workflows, model-matching rationale, and the two-call approval split.
 ---
 
 # Agents
@@ -16,7 +16,7 @@ Story-writing is intentionally **not** bundled inside discovery. The discovery/s
 
 All four are **router skills** — they load into the main thread's context to route phases and spawn worker agents for heavy work. See "Router-skill + worker-agent architecture" below for the worker inventory and model-matching rationale.
 
-**Why this shape:** subagents cannot spawn other subagents — the `Agent` tool is stripped from any subagent context regardless of frontmatter (`claude.com/docs/en/sub-agents.md`: *"Subagents cannot spawn other subagents, so `Agent(agent_type)` has no effect in subagent definitions."*). Routing therefore lives in the main thread as a loaded skill, so `Agent`-spawn calls always originate from the main thread.
+**Why this shape:** routing has to ask the PM things — which iteration, approve this breakdown, walk this diff — and only the main thread can ask. So routing lives in the main thread as a loaded skill. Subagents cannot spawn other subagents either (`claude.com/docs/en/sub-agents.md`: *"Subagents cannot spawn other subagents, so `Agent(agent_type)` has no effect in subagent definitions."*), which once made the main thread the only place a fan-out could start. That is no longer the only option: a fan-out now runs as a **workflow** (see "Workflows" below), deterministic code off the main thread. What keeps routers in the main thread today is the asking, not the spawning.
 
 | Phase router (skill) | Owns these skills | Purpose |
 |---|---|---|
@@ -45,7 +45,7 @@ The four phase routers above are **router skills** that load into the main threa
 
 | Layer | Role | Holds | Talks to |
 |---|---|---|---|
-| Main thread (executing a router skill) | Routes by phase, confirms preconditions, approves diffs, spawns workers | `Agent` tool + `Skill` tool, no MCP | Skills + worker agents |
+| Main thread (executing a router skill) | Routes by phase, confirms preconditions, approves diffs, spawns workers, calls the seed workflows | `Agent` + `Skill` + `Workflow` tools, no MCP | Skills + worker agents + workflows |
 | Worker agent | Executes one unit of work | Skill it needs + scoped MCP only when applicable | Returns final message only |
 
 Canonical diagram + rationale: see this repo's README for the architecture diagram.
@@ -56,18 +56,35 @@ Workers live flat in `agents/` (agent discovery is non-recursive). Each is singl
 
 | Worker | Model | Owns | MCP scope |
 |---|---|---|---|
-| `story-writer` | Sonnet | Expand **one** approved story stub → one full story `.md` file. Fanned out one-per-stub in parallel during seed. | none |
-| `opportunity-writer` | Sonnet | Expand **one** approved tree-node stub (outcome or opportunity) → one node `.md` file. Fanned out one-per-node in parallel during OST seed. The OST analogue of `story-writer`. | none |
-| `board-builder` | Sonnet | Build / refresh a Miro board from a sidecar | Miro MCP (project `.mcp.json`) |
+| `story-writer` | Sonnet | Expand **one** approved story stub → one full story `.md` file. Run one-per-stub by the `seed-stories` workflow. | none |
+| `opportunity-writer` | Sonnet | Expand **one** approved tree-node stub (outcome or opportunity) → one node `.md` file. Run one-per-node by the `seed-ost` workflow. The OST analogue of `story-writer`. | none |
+| `board-builder` | Sonnet | Build / refresh a Miro board from a sidecar. Spawned by the main thread, or by `seed-ost` for a seeded tree's first render. | Miro MCP (project `.mcp.json`) |
 | `absorb-interpreter` | Opus | Read a board, compute a propose-only diff, return diff path + flag count | Miro MCP (project `.mcp.json`) |
 | `board-writer` | Sonnet | Apply a PM-approved diff back to a Miro board | Miro MCP (project `.mcp.json`) |
 | `synthesis-worker` | Opus | Many interview transcripts → `synthesis.md` + OST inbox candidates | none |
 
-**`story-writer` and `opportunity-writer` are the two fan-out workers — the only workers spawned multiply in parallel.** Both author independent files from settled stubs: a *map*. Story emission expands one stub per story; OST seed expands one node (outcome or opportunity) per file. In each case the main thread (following its router — `story-shaping` for stories, `discovery` for OST seed) spawns N workers as a parallel batch (single message, waves of ~10). Every other worker is spawned singly, for one of two reasons: it is gated on a single shared artifact (the board workers — one board, one sidecar, can't be parallelized without racing), or its value *is* seeing everything in one context (`synthesis-worker` is a *reduce* — splitting per-transcript would destroy the cross-cutting synthesis). The split that motivates both fan-out workers is plan-vs-prose: the main thread keeps the breakdown/tree plan (queryable "why"); the workers hold and shed the per-file prose (the file on disk is the record).
+**`story-writer` and `opportunity-writer` are the two fan-out workers — the only workers run multiply in parallel, and the only ones the main thread never spawns.** Both author independent files from settled stubs: a *map*. Story emission expands one stub per story; OST seed expands one node (outcome or opportunity) per file. In each case the main thread (following its router — `story-shaping` for stories, `discovery` for OST seed) settles the stubs with the PM and then calls a workflow that runs the workers (see "Workflows"). Every other worker is spawned singly by the main thread, for one of two reasons: it is gated on a single shared artifact (the board workers — one board, one sidecar, can't be parallelized without racing), or its value *is* seeing everything in one context (`synthesis-worker` is a *reduce* — splitting per-transcript would destroy the cross-cutting synthesis). The split that motivates both fan-out workers is plan-vs-prose: the main thread keeps the breakdown/tree plan (queryable "why"); the workers hold and shed the per-file prose (the file on disk is the record).
 
 **Miro MCP registration:** by default the Miro MCP is registered at the **project level** in the project's `.mcp.json` (written by `/ee-pm:setup` §5). Only these three board workers actually *use* it — their `tools:` allowlists carry the explicit `mcp__miro-official__*` entries; the main thread and router skills never call the Miro tools directly, delegating every Miro touch to one of the three workers. The agents stay fully plugin-managed (no project-local copies) and auto-update with the plugin.
 
 Each board worker also ships an inline `mcpServers:` block **commented out** in its frontmatter. That block is an optional advanced optimization: copy the agent into a project's `.claude/agents/` and uncomment it to load the Miro MCP *only inside that worker* (off the main thread, saving context tokens). It's off by default because Claude Code ignores `mcpServers` frontmatter on plugin-provided agents for security — it only takes effect on a project-local copy — and the local copy then stops auto-updating and needs bare-named spawns + a restart. See `docs/miro-setup.md` → "Optional: agent-scoped MCP" for the full trade-off.
+
+### Workflows
+
+Two plugin workflows, in `workflows/` at the plugin root, run the seed fan-outs. A workflow is a script: control flow, checks and fan-out are code, and each unit of work is an agent it starts.
+
+| Workflow | Called by | Runs | Ends with |
+|---|---|---|---|
+| `seed-stories` (`ee-pm:seed-stories`) | `story-management` Mode 4, seed | one `story-writer` per stub, then a read-only check of each file | receipts sorted into `ok` / `split` / `unresolved` / `failed` |
+| `seed-ost` (`ee-pm:seed-ost`) | `opportunity-tree` seed mode | one `opportunity-writer` per node, a check of each file, then `board-builder` (create) once the tree is whole | the same lists, plus the board |
+
+Three rules shape them:
+
+1. **A workflow cannot ask anything.** It has no mid-run user input (`code.claude.com/docs/en/workflows.md`, "Behavior and limits"). So the plan and the PM's approval stay in the skill, *before* the call; whatever needs the PM afterwards — a stub to split, a precondition to resolve — comes back as a result, and the skill asks, then calls the workflow again for just those stubs. The files on disk carry the state between calls.
+2. **Code checks what agents claim.** Each workflow checks its args before starting anything (required fields, ids used once, parents that resolve) and refuses with a list of problems, writing nothing. After each worker, a separate read-only agent reports what the file actually holds, and the script compares it with the stub. A receipt is the worker's account; the check is the evidence.
+3. **The Workflow tool is required.** There is no in-thread fallback, so the seed steps exist once. A session without the Workflow tool stops at seed and says so.
+
+The workflows reuse the worker agents by plugin name (`agentType: 'ee-pm:story-writer'`) and set each agent's model explicitly, matching the table above.
 
 ### Model-matching rationale
 

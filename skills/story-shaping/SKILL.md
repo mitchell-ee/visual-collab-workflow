@@ -22,8 +22,8 @@ SHAPING (one cycle)
   1. story-management (Mode 4, seed)   v1 story set from solution brief + synthesis
                                        (no map yet — stories are born here)
                                        plan in-thread → PM approves the breakdown →
-                                       main thread fans out story-writer per stub
-                                       (parallel, background) → assemble index in-thread
+                                       seed-stories workflow (story-writer per stub,
+                                       each file checked) → assemble index in-thread
   2. story-map (create)            v1 map on Miro: activities × NOW/NEXT/LATER,
                                        rendered from the v1 stories
                                        → main thread spawns board-builder (background)
@@ -42,14 +42,14 @@ SHAPING (one cycle)
 
 | Worker | When | Backgrounded |
 |---|---|---|
-| `story-writer` (sonnet) | Step 1 seed — expand each approved story stub into a full story file, **one worker per stub, fanned out in parallel** | yes |
+| `story-writer` (sonnet) | Step 1 seed — expand each approved story stub into a full story file. **Not spawned by the main thread:** the `seed-stories` workflow runs one per stub | n/a (workflow) |
 | `board-builder` (sonnet) | Step 2 — create / refresh story map on Miro | yes |
 | `absorb-interpreter` (opus) | Absorb mode — read board, compute propose-only diff | yes |
 | `board-writer` (sonnet) | Accept side of absorb — apply PM-approved diff | no |
 
 The main thread never calls `mcp__miro-official__*` directly while following this skill. All Miro reads and writes go through one of the three board workers (`board-builder`, `absorb-interpreter`, `board-writer`); inline `mcpServers: miro-official` is registered on those three workers, not on the main thread. `story-writer` holds no Miro MCP — story authoring never touches a board.
 
-**`story-writer` is the one fan-out worker.** Stories are independent units, so seed expansion is a map: the main thread issues the per-stub spawns as a parallel batch (single message, multiple spawns) so they run concurrently, in waves of ~10 (the subagent concurrency cap). Every other worker is spawned singly — a board is one atomic artifact, and absorb is gated on one shared sidecar. See Rules §1 and §7.
+**Seed expansion is a workflow, not a batch of spawns.** Stories are independent units, so seed expansion is a map: the main thread calls the `seed-stories` workflow once with the approved stubs, and the workflow runs one `story-writer` per stub in parallel, checks each file against its stub, and returns the receipts sorted into `ok` / `split` / `unresolved` / `failed`. The approval stays in the main thread, before the call, because a workflow cannot ask the PM anything. Every other worker is spawned singly by the main thread — a board is one atomic artifact, and absorb is gated on one shared sidecar. See Rules §1 and §7.
 
 ## Phase routing table
 
@@ -67,7 +67,7 @@ The main thread never calls `mcp__miro-official__*` directly while following thi
 
 ## Rules
 
-1. **Stories are created before the map, then finalized after it.** Initial story creation (`story-management` Mode 4, seed) runs *first*, off the solution brief + synthesis — authoring stories off synthesis is explicitly allowed, and the v1 story map renders from that set. **Seed splits plan from emission:** the main thread runs the plan phase (decides the breakdown, writes stubs + `_seed-plan.md`, gets PM approval on the breakdown), then fans out one `story-writer` per stub in parallel to expand each into a full file, then assembles the index from the receipts. The breakdown rationale stays queryable in the main thread (`_seed-plan.md` + stubs) while the per-story AC prose lives in the workers and on disk, not in the main context. Story authoring re-runs (`story-management` Mode 4, align) after the story-map↔prototype loop converges, this time against the converged map + (optional) prototype artifacts to finalize AC, priority, traceability, epics, and `prototype_refs` — the **align re-run stays in-thread (no fan-out)**: it is a reconcile pass that needs cross-story context.
+1. **Stories are created before the map, then finalized after it.** Initial story creation (`story-management` Mode 4, seed) runs *first*, off the solution brief + synthesis — authoring stories off synthesis is explicitly allowed, and the v1 story map renders from that set. **Seed splits plan from emission:** the main thread runs the plan phase (decides the breakdown, writes stubs + `_seed-plan.md`, gets PM approval on the breakdown), then runs the `seed-stories` workflow to expand each stub into a full file, then assembles the index from the receipts. The breakdown rationale stays queryable in the main thread (`_seed-plan.md` + stubs) while the per-story AC prose lives in the workers and on disk, not in the main context. Story authoring re-runs (`story-management` Mode 4, align) after the story-map↔prototype loop converges, this time against the converged map + (optional) prototype artifacts to finalize AC, priority, traceability, epics, and `prototype_refs` — the **align re-run stays in-thread (no fan-out)**: it is a reconcile pass that needs cross-story context.
 2. **The story map is both a workshop surface and a delivery-shaping artifact.** This skill owns it; `workshop-facilitator` invokes it during live sessions.
 3. **Absorb is a two-call boundary, not a single interactive run.** PM-approval pauses are natural turns of the main thread; the two-call shape preserves that explicitly. An absorb cycle splits across two invocations:
     - **Call 1 (propose):** the main thread (following this skill) spawns `absorb-interpreter` (backgrounded). It reads the board, writes a propose-only diff at the path passed in the invocation, and returns the diff path + flag count. The main thread relays that to the PM and stops.
@@ -77,7 +77,7 @@ The main thread never calls `mcp__miro-official__*` directly while following thi
 4. **Cold-start path is supported.** If there is no upstream discovery, accept a one-line solution intent and proceed straight to `story-map` create. Do not require synthesis.
 5. **Hand off to prototyping when visual confirmation is needed,** then resume on the absorbed map.
 6. **Preconditions are caller-passed.** Iteration slug, board IDs, scope, chosen opportunity (or cold-start intent), and any human-in-the-loop choices must be resolved before following this skill. If a required precondition is missing, ask the PM the specific question rather than guessing defaults.
-7. **Heavy units delegate to worker agents, backgrounded.** Seed story expansion, board builds, absorb reads, and long-thread digests run as backgrounded worker subagents. The main thread's context stays thin — only routing, precondition checks, plan judgment, and worker-result relays. Seed expansion is the one **fan-out** (one `story-writer` per stub, parallel batch in a single message, waves of ~10); every other delegation is a single worker. The split exists to keep the main thread holding the *plan* (the queryable "why") without the *prose* (the per-story AC, which the file on disk already records).
+7. **Heavy units delegate to worker agents, backgrounded.** Board builds, absorb reads, and long-thread digests run as backgrounded worker subagents; seed story expansion runs in the `seed-stories` workflow. The main thread's context stays thin — only routing, precondition checks, plan judgment, and worker-result relays. Seed expansion is the one **fan-out**, and the workflow owns it; every other delegation is a single worker. The split exists to keep the main thread holding the *plan* (the queryable "why") without the *prose* (the per-story AC, which the file on disk already records).
 
 ## Handoff payload
 

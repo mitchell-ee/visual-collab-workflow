@@ -35,7 +35,7 @@ Six modes: **seed**, **create**, **refresh**, **absorb**, **analyze**, **promote
 project. Resolve `<skill>` before reading, and never conclude a bundled file is missing from a
 search of the project.
 
-**Execution context:** this skill runs *inside* a board worker agent (`board-builder` for create / refresh, `absorb-interpreter` + `board-writer` for absorb), which is where the official Miro MCP is registered. The main thread never calls `mcp__miro-official__*` directly — the router (`discovery`) spawns the worker, the worker loads this skill. The `seed`, `analyze`, and `promote-from-inbox` modes are file-side only (no board mutation) and run without a board worker — `seed` fans out `opportunity-writer` workers; the others run in the main thread. See the canonical write forms in `<skill>/reference/create-ost.md` and `<skill>/reference/interpret-changes.md` so create output is diff-stable against `layout_read`.
+**Execution context:** this skill runs *inside* a board worker agent (`board-builder` for create / refresh, `absorb-interpreter` + `board-writer` for absorb), which is where the official Miro MCP is registered. The main thread never calls `mcp__miro-official__*` directly — the router (`discovery`) spawns the worker, the worker loads this skill. The `seed`, `analyze`, and `promote-from-inbox` modes are file-side only (no board mutation) and run without a board worker — `seed` hands its fan-out to the `seed-ost` workflow (which also runs `board-builder` for the first render); the others run in the main thread. See the canonical write forms in `<skill>/reference/create-ost.md` and `<skill>/reference/interpret-changes.md` so create output is diff-stable against `layout_read`.
 
 ## When to use this skill
 
@@ -264,17 +264,31 @@ Default x positions: root=0, outcome=480. Opportunity x is `480 + 480 + 320 × (
 
 ### 1. Seed mode
 
-Authors the **source MD files** for a tree from scratch — the cold-start that every other mode presumes already exists. Seed produces files only; it never touches Miro. When the PM asks to "build the OST from scratch" or "create the initial opportunity tree," run seed first, then hand to create mode for the board.
+Authors the **source MD files** for a tree from scratch — the cold-start that every other mode presumes already exists — and then renders them with create mode. When the PM asks to "build the OST from scratch" or "create the initial opportunity tree," run seed; it ends with the board.
 
 Seed is Torres-canonical: a fresh tree is **outcomes + an initial opportunity set**. Solutions and assumption tests are *not* authored in seed — they arrive later through iteration discovery (`promote-from-inbox`, `assumption-map`). Seeding solutions up front pre-commits to answers before the discovery that should produce them.
 
-Seed follows a **plan → fan-out → assemble** shape (the OST analogue of `story-shaping`'s seed). The plan phase is interactive and stays in the main thread; the expansion fans out:
+Seed follows a **plan → fan-out → render** shape (the OST analogue of `story-management`'s seed). The plan phase is interactive and stays in the main thread, because a workflow cannot ask the PM anything; the rest is the `seed-ost` workflow:
 
-1. **Plan (main thread, interactive).** Settle the tree shape *with the PM*: which outcomes (with metric + target), which opportunities under each, how they nest, persona and evidence strength per opportunity. Assign canonical `OUTCOME-{NNNN}` / `OPP-{NNNN}` ref_ids and slugs. This is the judgment; it is not delegated. Confirm the set before fan-out. Answer the three "Open questions for the PM before building" below as part of this phase.
-2. **Fan-out (delegated, parallel).** For each settled node, the main thread spawns one `opportunity-writer` worker with the stub fully resolved in the prompt (see that agent's invocation contract). Workers run in parallel waves (~10 at a time), each writing one node file atomically and returning a one-line receipt. The node prose never returns to the main thread — only the receipts. The main thread never authors node bodies inline.
-3. **Assemble (main thread).** Collect receipts, verify the file set is complete and parent refs resolve, then hand off to **create mode** (via `board-builder`) to render the board. Seed itself writes no sidecar — the sidecar is born when create renders the board.
+1. **Plan (main thread, interactive).** Settle the tree shape *with the PM*: which outcomes (with metric, target and timeframe), which opportunities under each, how they nest, persona and evidence strength per opportunity. Assign canonical `OUTCOME-{NNNN}` / `OPP-{NNNN}` ref_ids and slugs. This is the judgment; it is not delegated. Confirm the set before fan-out. Answer the three "Open questions for the PM before building" below as part of this phase.
+2. **Fan-out and render (the `seed-ost` workflow).** Call it once with every settled node:
 
-If a worker returns `split_suspected` or `precondition-unresolved`, the main thread re-plans that one stub and re-spawns; the rest of the fan-out is unaffected.
+   ```
+   Workflow({ name: "ee-pm:seed-ost", args: {
+     stubs: [ { node_type, ref_id, slug, title, parent, metric, target, timeframe,
+                persona, evidence_strength, intent, source_refs }, ... ],
+     written: [],      // re-runs only: ref_ids an earlier run already wrote
+     board: true,      // false to write the files without rendering
+     notes: "{one-line PM intent for the board}"
+   } })
+   ```
+
+   If the Workflow tool does not know the name, pass `scriptPath: "${CLAUDE_PLUGIN_ROOT}/workflows/seed-ost.js"` in place of `name`. The Workflow tool is required; there is no in-thread fallback. If this session has no Workflow tool, stop and tell the PM that seed needs a Claude Code version with workflows.
+
+   The workflow checks the stubs before it starts anything: required fields per node type, ref_id prefixes that match the type, no ref_id used twice, at least one outcome, and every opportunity's `parent` in this seed with a chain that ends at an outcome (seed is a cold start, so a parent outside the set is an error). A refusal comes back as `error` plus a `problems` list, with nothing written. It derives each `out_path` itself, then runs one `opportunity-writer` per node in parallel (see that agent's invocation contract). For each `ok` receipt, a read-only check reads the file back, and the workflow compares its frontmatter `id` and `parent` with the stub. The node prose never reaches the main thread.
+
+   **The board is built only for a whole tree:** every node written and checked, none flagged for a split. Then the workflow runs `board-builder` in create mode. Seed itself writes no sidecar — the sidecar is born when create renders the board.
+3. **Handle the result (main thread).** The workflow returns `ok`, `split`, `unresolved` and `failed` lists (as `story-management` Mode 4 describes) plus `board`: `built: true` with the board URL, or `built: false` with the reason. `board.status: auth-required` means the Miro MCP needs its one-time interactive authorization (see `agents/board-builder.md`). Re-plan `split`, `unresolved` and `failed` stubs with the PM, then call the workflow again with only the stubs that need another run, plus `written`: the ref_ids already on disk from earlier runs, which count as parents and are not written again. The run that completes the tree builds the board. A re-planned node whose slug changed leaves its old file behind; delete it before the re-run.
 
 ### 2. Create mode
 

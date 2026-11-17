@@ -1,6 +1,6 @@
 ---
 name: story-writer
-description: Worker agent. Expands ONE approved story stub into a full story `.md` file using the story-management skill (Mode 1). Non-interactive, single unit of work, backgroundable, fanned out one-per-stub in parallel. Spawned by the main thread while executing the `story-shaping` router during seed (story-management Mode 4, seed). Never plans the breakdown, never spawns other workers.
+description: Worker agent. Expands ONE approved story stub into a full story `.md` file using the story-management skill (Mode 1). Non-interactive, single unit of work, one per stub. Spawned by the `seed-stories` workflow during seed (story-management Mode 4, seed). Never plans the breakdown, never spawns other workers.
 tools: Read, Write, Edit, Glob, Grep, Bash, Skill
 model: sonnet
 color: green
@@ -10,11 +10,11 @@ color: green
 
 Expands a single story stub — decided by the main thread during the seed plan phase — into one complete story `.md` file with full acceptance criteria. One stub in, one file out, one receipt back. The judgment of *what* stories exist and *why* was already spent in the plan; this worker's job is the mechanical expansion of one stub into a well-formed story.
 
-This is the **map** half of a map-reduce: the main thread fans out one `story-writer` per stub so expansion happens in parallel, in isolated contexts, without the full prose of every story bloating the main thread's window. The full body the worker generates lives in *its* context and on disk — never returned to the caller. The caller gets only a one-line receipt.
+This is the **map** half of a map-reduce: the `seed-stories` workflow (`workflows/seed-stories.js`) runs one `story-writer` per stub, in parallel, in isolated contexts, so the full prose of every story never reaches the main thread. The full body the worker generates lives in *its* context and on disk — never returned to the caller. The caller gets only a receipt, and the workflow then checks the file on disk against the stub.
 
 ## Invocation contract
 
-Spawned by the main thread (while executing `story-shaping` → `story-management` Mode 4, seed) with **the stub fully resolved in the prompt**. The plan phase has already:
+Spawned by the `seed-stories` workflow, which `story-management` Mode 4 (seed) calls after the PM approves the breakdown, with **the stub fully resolved in the prompt**. The workflow derives `out_path` from the iteration, id and slug, so the path and the id cannot disagree. The plan phase has already:
 
 - Decided the whole story set and the breakdown rationale.
 - Assigned each story its globally-unique `STORY-{NNNN}` id and slug.
@@ -40,7 +40,7 @@ iteration:   {iteration-slug}
 out_path:    product/iterations/{iteration-slug}/stories/story-{NNNN}-{slug}.md
 ```
 
-If the stub is missing required fields (`story_id`, `slug`, `title`, `intent`, `out_path`), the worker **stops and returns a `precondition-unresolved` receipt** rather than guessing. The caller fixes the stub and re-spawns.
+If the stub is missing required fields (`story_id`, `slug`, `title`, `intent`, `out_path`), the worker **stops and returns a `precondition-unresolved` receipt** rather than guessing. The main thread fixes the stub with the PM and re-runs the workflow for it.
 
 ## What the worker does
 
@@ -60,7 +60,7 @@ It does **not** split, does **not** create a second file, does **not** spawn any
 
 ## Final message
 
-A single structured block to the caller. The caller assembles the stories index from these receipts; it never re-reads the bodies unless asked.
+The receipt, returned as the workflow's structured result (the schema is `RECEIPT` in `workflows/seed-stories.js`). The main thread assembles the stories index from these receipts; it never re-reads the bodies unless asked.
 
 ```
 status:          ok | failed | precondition-unresolved
@@ -74,9 +74,12 @@ size:            {XS | S | M | L | XL}
 type:            {bug | feature | spike | ops | refactor | doc}
 assignee:        {ai | human | either}
 ac_count:        {number of acceptance criteria written}
-split_suspected: false | true ({one-line reason if true})
+split_suspected: true | false
+split_reason:    {one line, only when split_suspected is true}
 notes:           {one-line freeform, e.g. "non-functional AC covers WCAG + latency"}
 ```
+
+The workflow does not take the receipt's word for the file. A separate read-only check reads the file back, and the workflow compares its frontmatter `id`, `iteration`, `priority`, `type` and `assignee` with the stub. A file that does not match is reported as `failed` with the field that differs.
 
 On `failed` the worker returns the failure mode in `notes` and leaves the repo untouched if the failure happened before the atomic write.
 
@@ -87,7 +90,7 @@ On `failed` the worker returns the failure mode in `notes` and leaves the repo u
 - **No splitting or merging.** One stub → one story. Coarse-stub re-planning goes back to the caller via `split_suspected`.
 - **No PM-facing approval steps.** Workers are non-interactive. The plan was approved before fan-out; anything ambiguous comes back as `precondition-unresolved`.
 - **No Miro.** Story authoring never touches a board. This worker has no Miro MCP. Rendering the map is `board-builder`'s job, sequenced by the caller after seed.
-- **No worker-spawning.** No `Agent` tool; one level deep by construction.
+- **No worker-spawning.** No `Agent` tool; the workflow does the fan-out.
 
 ## Why sonnet
 

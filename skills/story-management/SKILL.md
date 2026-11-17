@@ -152,7 +152,7 @@ The same mode handles both; the only difference is which sources it's pointed at
 
 **Seed fans out; finalize stays in-thread.** The two on-ramps differ in volume and context needs, so they run differently:
 
-- **Seed (cold bulk authoring)** splits into three phases — **plan** (in-thread), **fan-out expansion** (parallel `story-writer` workers), **assemble** (in-thread). The plan decides *what* stories exist and *why*; the workers expand each stub into a full file in isolated contexts so the main thread never ingests the full prose of every story; the assemble phase builds the index from one-line receipts. This keeps the breakdown rationale queryable in the main thread (`_seed-plan.md` + the stub list) while shedding the AC prose that would otherwise blow the context window. The phase tags on the steps below say which phase each step belongs to.
+- **Seed (cold bulk authoring)** splits into three phases — **plan** (in-thread), **fan-out expansion** (the `seed-stories` workflow, one `story-writer` per stub), **assemble** (in-thread). The plan decides *what* stories exist and *why*; the workflow expands each stub into a full file in an isolated context, so the main thread never ingests the full prose of every story, and checks each file against its stub; the assemble phase builds the index from the receipts. The plan stays in the main thread because a workflow cannot ask the PM anything. This keeps the breakdown rationale queryable in the main thread (`_seed-plan.md` + the stub list) while shedding the AC prose that would otherwise blow the context window. The phase tags on the steps below say which phase each step belongs to.
 - **Finalize / align (late re-run)** runs the whole workflow **in-thread, no fan-out.** It is a reconcile-and-refine pass over existing files — lower volume, and it needs cross-story context to keep the set consistent, attach `prototype_refs`, and trip the epic decision against the full set. Fanning it out would lose exactly the cross-story view it depends on. Run steps 1–15 inline.
 
 The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the **seed** path. For finalize, ignore the tags and run every step in-thread.
@@ -261,17 +261,31 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 8b. **[plan] Write the plan note, then get PM approval before fan-out** (seed path)
     The plan phase ends by making its judgment durable and gated:
     - Write `product/iterations/{iteration}/stories/_seed-plan.md` — the breakdown rationale: why this many stories, why these splits, which capabilities map to which stub, the epic-or-flat call and why. This is the queryable "why" the main thread keeps after the prose is shed; it is committed alongside the stories, not scratch.
-    - Present the stub list + rationale to the PM and **get approval (AskUserQuestion: approve / edit / reject the breakdown)**. This is the one approval gate for seed — it sits on the breakdown, where the judgment is. Once approved, the workers run unattended; there is no per-story gate.
+    - Present the stub list + rationale to the PM and **get approval (AskUserQuestion: approve / edit / reject the breakdown)**. This is the one approval gate for seed — it sits on the breakdown, where the judgment is. Once approved, the workflow runs unattended; there is no per-story gate.
     - On "edit", revise stubs/`_seed-plan.md` and re-present. On "reject", stop.
 
-9–12. **[fan-out] Expand each approved stub into a full story file — in parallel**
-    This is the per-story expansion (acceptance criteria, priority/size, prototype refs, save) that used to run inline and bloat the context. In **seed**, the main thread (following the `story-shaping` router) **spawns one `story-writer` worker per stub**, backgrounded, in waves of ~10 — issuing the batch as parallel spawns in a single message so they actually run concurrently rather than serializing.
+9–12. **[fan-out] Run the `seed-stories` workflow on the approved stubs**
+    This is the per-story expansion (acceptance criteria, priority/size, prototype refs, save) that used to run inline and bloat the context. In **seed**, the main thread (following the `story-shaping` router) calls the plugin's `seed-stories` workflow once with the whole approved stub list:
 
-    Each worker receives one fully-resolved stub (the invocation contract in `agents/story-writer.md`) plus the shared `template` / `granularity` / `iteration` run parameters, loads `story-management` **Mode 1**, and:
+    ```
+    Workflow({ name: "ee-pm:seed-stories", args: {
+      iteration:   "{iteration-slug}",
+      template:    "llm-dev" | "human-dev",
+      granularity: "fine" | "standard" | "coarse",
+      stubs: [ { story_id, slug, title, personas, activity, priority, type,
+                 assignee, epic, intent, source_refs }, ... ]
+    } })
+    ```
+
+    If the Workflow tool does not know the name, pass `scriptPath: "${CLAUDE_PLUGIN_ROOT}/workflows/seed-stories.js"` in place of `name`. The Workflow tool is required; there is no in-thread fallback. If this session has no Workflow tool, stop and tell the PM that seed needs a Claude Code version with workflows.
+
+    The workflow checks the stubs before it starts anything: every required field present and well-formed, and no `story_id` used twice. A refusal comes back as `error` plus a `problems` list, with nothing written. Fix the stubs and call again. It derives each `out_path` itself. Then it runs one `story-writer` per stub in parallel; the workflow's own concurrency cap does the pacing. Each worker receives one fully-resolved stub (the invocation contract in `agents/story-writer.md`), loads `story-management` **Mode 1**, and:
     - generates Given-When-Then acceptance criteria — happy path, error/failure, edge, non-functional (performance, accessibility, security); referencing prototype screens inline when `prototype_refs` are present (see [reference/acceptance-criteria-format.md](reference/acceptance-criteria-format.md));
     - assigns priority (from the stub) and size (via the sizing guidelines below);
     - writes the story file atomically to `product/iterations/{iteration}/stories/story-{NNNN}-{slug}.md` with the frontmatter below;
-    - returns a **one-line receipt** (status, id, final title, path, persona/activity/priority/size, `ac_count`, `split_suspected`, notes) — never the story body.
+    - returns a **receipt** (status, id, final title, path, persona/activity/priority/size, `ac_count`, `split_suspected`, notes) — never the story body.
+
+    For every `ok` receipt, a read-only check reads the file back, and the workflow compares its frontmatter `id`, `iteration`, `priority`, `type` and `assignee` with the stub. A receipt is the worker's own account; the check is what makes it evidence.
 
     Frontmatter each worker writes (minimum):
     ```yaml
@@ -292,12 +306,21 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
     ---
     ```
 
-    The main thread collects the receipts. A receipt with `split_suspected: true` is surfaced to the PM as a re-planning candidate (the stub was too coarse) — the worker wrote a single best-effort story; splitting it is a plan decision, not a worker decision. A `precondition-unresolved` or `failed` receipt is re-spawned after the stub is fixed.
+    The workflow returns four lists:
+
+    | List | Holds | What the main thread does |
+    |---|---|---|
+    | `ok` | receipts for files written and checked | assemble from these (step 13) |
+    | `split` | ids from `ok` whose worker suspected the stub is too coarse | surface to the PM as re-planning candidates — the file is good; splitting it is a plan decision |
+    | `unresolved` | stubs a worker could not expand, with the reason | fix the stub with the PM |
+    | `failed` | stubs whose worker failed, or whose file does not match the stub, with the field that differs | read the reason; fix the stub or the file |
+
+    After fixing, call the workflow again with **only the stubs that need another run** — the files already written stay as they are. A re-planned stub whose slug changed leaves its old file behind; delete it before the re-run.
 
     **(finalize path:** run steps 9–12 in-thread per story, reconciling against existing files — no fan-out.)
 
 13. **[assemble] Maintain the stories index and backlog** (in-thread, from the receipts)
-    - Create/update `product/iterations/{iteration}/stories/stories-index.md` from the worker receipts (id, title, priority, epic, size, `ac_count`) plus a priority-distribution summary — one writer building the index, not N workers racing on it. Do not re-read the story bodies; the receipts carry what the index needs.
+    - Create/update `product/iterations/{iteration}/stories/stories-index.md` from the workflow's `ok` receipts (id, title, priority, epic, size, `ac_count`) plus a priority-distribution summary — one writer building the index, not N workers racing on it. Do not re-read the story bodies; the receipts carry what the index needs.
     - Update `product/backlog.md` — one row per story in the column order the backlog template
       defines (ID, Title, Type, Pri, Size, Assignee, Status, Iteration), plus epic (if any).
       Every value comes from the story's frontmatter; the story file is authoritative if they
@@ -305,7 +328,7 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 
 14. **[assemble] Report results**
     - Stories created vs updated, epic count (0 if flat), priority distribution, total effort estimate, duration.
-    - For seed, build the report from the worker receipts (not by re-reading the bodies) and note any `split_suspected` flags the PM should revisit.
+    - For seed, build the report from the workflow's result (not by re-reading the bodies): the `split` list the PM should revisit, and anything still `unresolved` or `failed`.
     - Which stories carry prototype references.
     - Next steps: render/refresh the story map (`story-map`), review with engineering, load to tracker.
 

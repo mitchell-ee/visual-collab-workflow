@@ -31,27 +31,29 @@ Work is organized by **how a PM adopts it**, not by tool. Each phase is a *route
 ## Architecture
 
 ```
-┌───────────────────────────────────────────────────────────────┐
-│  Main thread (PM ↔ LLM)                                        │
-│  Uses: Agent tool · Skill tool · Read/Write/Bash (no Miro MCP) │
-└──────────────┬──────────────────────────────┬─────────────────┘
-               │ load a router skill          │ spawn a worker agent
-               ▼                              ▼
-┌──────────────────────────────┐   ┌──────────────────────────────┐
-│  Phase-router SKILLS         │   │  Worker AGENTS (leaves)      │
-│  skills/                     │   │  agents/                     │
-│   workshop-facilitator       │   │   board-builder       (MCP)  │
-│   discovery                  │   │   absorb-interpreter  (MCP)  │
-│   story-shaping              │   │   board-writer        (MCP)  │
-│   prototyping                │   │   synthesis-worker           │
-│                              │   │   story-writer               │
-│  Route intent → invoke a     │   │  Single-purpose, model-      │
-│  capability skill + tell the │   │  matched, no nested spawn.   │
-│  main thread which worker    │   │  Miro MCP used by the 3      │
-│  to spawn                    │   │  board workers only.         │
-└──────────────┬───────────────┘   └──────────────────────────────┘
-               │ invoke a capability skill
-               ▼
+┌────────────────────────────────────────────────────────────────────────────────┐
+│  Main thread (PM ↔ LLM)                                                        │
+│  Uses: Agent · Skill · Workflow tools · Read/Write/Bash (no Miro MCP)          │
+└──────┬────────────────────────────┬─────────────────────────────┬──────────────┘
+       │ load a router skill        │ spawn a worker agent        │ call a workflow
+       ▼                            ▼                             ▼
+┌──────────────────────────┐ ┌──────────────────────────┐ ┌──────────────────────┐
+│  Phase-router SKILLS     │ │  Worker AGENTS (leaves)  │ │  Claude Code         │
+│  skills/                 │ │  agents/                 │ │  WORKFLOWS           │
+│   workshop-facilitator   │ │   board-builder   (MCP)  │ │  workflows/          │
+│   discovery              │ │   absorb-interpreter(MCP)│ │   seed-stories       │
+│   story-shaping          │ │   board-writer    (MCP)  │ │   seed-ost           │
+│   prototyping            │ │   synthesis-worker       │ │                      │
+│                          │ │   story-writer           │ │  Fan out the writer  │
+│  Route intent → invoke a │ │   opportunity-writer     │ │  agents, check each  │
+│  capability skill + tell │ │                          │ │  file in code; ask   │
+│  the main thread which   │ │  Single-purpose, model-  │ │  nothing (approval   │
+│  worker or workflow to   │ │  matched, no nested      │ │  happens before the  │
+│  run                     │ │  spawn. Miro MCP used by │ │  call)               │
+│                          │ │  the 3 board workers.    │ │                      │
+└──────────┬───────────────┘ └──────────────────────────┘ └──────────────────────┘
+           │ invoke a capability skill
+           ▼
 ┌──────────────────────────────────────────────────────────────┐
 │  Capability SKILLS                                            │
 │  story-map · opportunity-tree · assumption-map ·             │
@@ -59,11 +61,13 @@ Work is organized by **how a PM adopts it**, not by tool. Each phase is a *route
 └──────────────────────────────────────────────────────────────┘
 ```
 
-Routing lives in the main thread (as a loaded skill) because subagents can't spawn other subagents. See `agents/README.md` for the full worker inventory, model-matching rationale, and the two-call approval split.
+Routing lives in the main thread (as a loaded skill) because routing has to ask the PM things, and only the main thread can. The two seed fan-outs run as Claude Code workflows, which run the writer agents in parallel and check their output in code. See `agents/README.md` for the full worker inventory, the workflows, model-matching rationale, and the two-call approval split.
 
 ## Getting started
 
 This repo is a **Claude Code plugin** (`ee-pm`). Skills install namespaced as `/ee-pm:<skill>`.
+
+**Requires a Claude Code version with the Workflow tool.** Story seeding and OST seeding run as Claude Code workflows shipped in this plugin (`workflows/`); there is no fallback without them.
 
 1. **Install the plugin.** Point your Claude Code at this repo — `claude --plugin-dir /path/to/ee-pm` for local use, or install it from a marketplace. (The skills and conventions are the portable core; if you use a different LLM coding environment, adapt the harness glue — agent frontmatter, MCP registration — to your tool.)
 2. **Scaffold your project.** Run `/ee-pm:setup` once. It creates the `product/` artifact tree and adds the workflow conventions to your project's `CLAUDE.md`. It's non-destructive and safe to run in an existing repo — it reports what it'll do and never overwrites your files.
@@ -78,6 +82,7 @@ This repo is a **Claude Code plugin** (`ee-pm`). Skills install namespaced as `/
 └── plugin.json    plugin manifest (name: ee-pm)
 skills/            router skills + capability skills (incl. setup)
 agents/            worker agents (+ README with the architecture detail)
+workflows/         Claude Code workflows for the seed fan-outs (seed-stories, seed-ost)
 docs/
 ├── miro-setup.md           connect the hosted Miro MCP
 └── adding-a-board-type.md  extend the workflow with a new Miro artifact
