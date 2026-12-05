@@ -53,7 +53,7 @@ const outPath = (s) => `product/iterations/${ITERATION}/stories/story-${String(s
     if (seen.has(id)) problems.push(`${at}: story_id repeats stub ${seen.get(id) + 1}`)
     else seen.set(id, i)
   })
-  if (problems.length) return { error: 'the stubs were refused; nothing was written', problems, ok: [], split: [], unresolved: [], failed: [] }
+  if (problems.length) return { error: 'the stubs were refused; nothing was written', problems, ok: [], split: [], terms: [], unresolved: [], failed: [] }
 }
 
 // ── Schemas ─────────────────────────────────────────────────────────────────
@@ -66,6 +66,7 @@ const RECEIPT = {
     priority: str, size: str, type: str, assignee: str,
     ac_count: { type: 'number' },
     split_suspected: { type: 'boolean' }, split_reason: str, notes: str,
+    glossary_flags: { type: 'array', items: str },
   },
   required: ['status', 'story_id', 'path', 'split_suspected', 'notes'],
 }
@@ -99,7 +100,7 @@ granularity: ${GRANULARITY}
 iteration:   ${ITERATION}
 out_path:    ${outPath(s)}
 
-Return your receipt as the structured result. Put a split reason in split_reason only when split_suspected is true.`
+Return your receipt as the structured result. Put a split reason in split_reason only when split_suspected is true. List in glossary_flags each domain term you used that product/glossary.md contradicts, lacks, or leaves vague (one line each, naming the term); leave it empty when there is no glossary or nothing to flag.`
 }
 
 function checkPrompt(path) {
@@ -137,7 +138,7 @@ function mismatch(s, r, o) {
   return off.length ? off.map(k => `${k} is ${JSON.stringify(o[k])}, the stub says ${JSON.stringify(want[k])}`).join('; ') : null
 }
 
-const out = { ok: [], split: [], unresolved: [], failed: [] }
+const out = { ok: [], split: [], terms: [], unresolved: [], failed: [] }
 STUBS.forEach((s, i) => {
   const res = results[i]
   const r = res && res.receipt
@@ -149,7 +150,10 @@ STUBS.forEach((s, i) => {
   out.ok.push(r)
   // A split is still a good file; whether to split it is the PM's call.
   if (r.split_suspected) out.split.push({ story_id: s.story_id, reason: r.split_reason || r.notes })
+  // Term questions are the PM's; the worker reports them and never edits the glossary.
+  const flags = Array.isArray(r.glossary_flags) ? r.glossary_flags.filter(nonEmpty) : []
+  if (flags.length) out.terms.push({ story_id: s.story_id, flags })
 })
 
-log(`${out.ok.length} ok (${out.split.length} flagged for a split), ${out.unresolved.length} unresolved, ${out.failed.length} failed`)
+log(`${out.ok.length} ok (${out.split.length} flagged for a split, ${out.terms.length} with term questions), ${out.unresolved.length} unresolved, ${out.failed.length} failed`)
 return out

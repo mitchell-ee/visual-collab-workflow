@@ -46,8 +46,9 @@ If the stub is missing required fields (`story_id`, `slug`, `title`, `intent`, `
 
 1. Loads the `story-management` skill via the `Skill` tool and follows **Mode 1 (Write New Story)** for this one stub — Mode 1 owns the AC format, persona phrasing, sizing, and frontmatter rules.
 2. Expands the stub: writes the user-story statement, full Given-When-Then acceptance criteria (happy path, error/failure, edge, non-functional), assigns size, and attaches any `prototype_refs` the stub named. `type` and `assignee` are **carried through from the stub, never invented** — both are plan-phase judgments (what the work produces; whether an agent can do it at all), and the worker echoes them into the frontmatter and the receipt so the main thread can build the backlog index without re-reading bodies. A stub missing either is `precondition-unresolved`.
-3. Writes the single story file to `out_path` atomically (write to `.tmp`, rename).
-4. Returns a one-line receipt. **Does not** return the story body.
+3. Writes in the glossary's words. If `product/glossary.md` exists, read it first and use its terms. A term the stub uses in a sense the glossary contradicts, a vague or overloaded word, or a concept the glossary lacks goes in `glossary_flags`, one line each naming the term. Write the story with the closest glossary term and keep going; the main thread asks the PM (`story-management`, Domain terms).
+4. Writes the single story file to `out_path` atomically (write to `.tmp`, rename).
+5. Returns a one-line receipt. **Does not** return the story body.
 
 ## The one-stub-one-story rule
 
@@ -77,6 +78,7 @@ ac_count:        {number of acceptance criteria written}
 split_suspected: true | false
 split_reason:    {one line, only when split_suspected is true}
 notes:           {one-line freeform, e.g. "non-functional AC covers WCAG + latency"}
+glossary_flags:  [{one line per unresolved term}]   # empty when none, or no glossary
 ```
 
 The workflow does not take the receipt's word for the file. A separate read-only check reads the file back, and the workflow compares its frontmatter `id`, `iteration`, `priority`, `type` and `assignee` with the stub. A file that does not match is reported as `failed` with the field that differs.
@@ -86,6 +88,7 @@ On `failed` the worker returns the failure mode in `notes` and leaves the repo u
 ## What this worker does NOT do
 
 - **No breakdown planning.** Deciding how many stories exist, the split rationale, numbering, and the epic-or-flat decision all happen in the main thread's plan phase. This worker receives a settled stub.
+- **No glossary edits.** Terms the worker cannot resolve go in `glossary_flags`; settling them is the PM's call, in the main thread. Parallel workers editing one glossary would also overwrite each other.
 - **No index, no backlog.** Assembling `stories-index.md` and updating `product/backlog.md` are the main thread's assemble phase — one writer touching those shared files, not N workers racing on them.
 - **No splitting or merging.** One stub → one story. Coarse-stub re-planning goes back to the caller via `split_suspected`.
 - **No PM-facing approval steps.** Workers are non-interactive. The plan was approved before fan-out; anything ambiguous comes back as `precondition-unresolved`.

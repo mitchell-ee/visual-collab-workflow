@@ -65,6 +65,12 @@ any legend is derived by reading these files (see `story-map`).
 - What terms might be ambiguous?
 - What acronyms or jargon will the team use?
 
+Write each entry as its **domain meaning only**: what the word means to the people who use it,
+never which table, column, function or cookie implements it. Implementation names change and
+belong in the code; an agent recording terms unattended copies schema detail unless told not to.
+The glossary is read before stories are written (`story-management`, Domain terms), so it is the
+vocabulary every story uses.
+
 **Product Principles** (Standard and Complete only)
 - What are the core beliefs guiding product decisions?
 - What tradeoffs will the team make consistently?

@@ -31,6 +31,10 @@ Each question carries a recommendation, worded so "yes" accepts it:
 Recommendation: <the answer, and the deciding factor>
 ```
 
+When the artifact uses domain terms (a story, an iteration goal), questions about those terms go
+in round 1, so every later question is asked in the settled words. `story-management`'s Domain
+terms section says how to check them against `product/glossary.md`.
+
 The PM answers the round by number ("1 yes, 2 no -- X"). Each answer moves the frontier; recompute
 it and ask the next round. Ask in plain text, not with a multiple-choice tool: a round can hold
 more questions than such a tool allows, and each one needs its recommendation beside it.

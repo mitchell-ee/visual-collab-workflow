@@ -32,6 +32,11 @@ Create a new user story from scratch or from a feature description.
    Run: `./scripts/find-highest-story.sh`
    New story = highest + 1 (see [reference/story-numbering.md](reference/story-numbering.md))
 
+Steps 2–4 are one interview. Look up first: the most recent iteration in `product/iterations/`,
+its README and chosen solution, the personas, any epics and prototypes, and `product/glossary.md`.
+Then ask what is left in numbered rounds, recommending an answer from what you found. Term
+questions (see Domain terms below) go in round 1.
+
 2. **Identify Iteration**
    - Recommend the most recent iteration in `product/iterations/`
 
@@ -269,6 +274,12 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 
    - Reference the epic from each stub via `epic: epic-{NNNN}-{slug}`.
 
+8a. **[plan] Check the stubs' terms against the glossary**
+    Read every stub's `title` and `intent` against `product/glossary.md` (see Domain terms). Ask any
+    term questions as a numbered round **before** presenting the breakdown, record each settled
+    term in the glossary, and reword the stubs to match. The PM then approves a breakdown already
+    written in the glossary's words, and the workers inherit those words.
+
 8b. **[plan] Write the plan note, then get PM approval before fan-out** (seed path)
     The plan phase ends by making its judgment durable and gated:
     - Write `product/iterations/{iteration}/stories/_seed-plan.md` — the breakdown rationale: why this many stories, why these splits, which capabilities map to which stub, the epic-or-flat call and why. This is the queryable "why" the main thread keeps after the prose is shed; it is committed alongside the stories, not scratch.
@@ -317,12 +328,13 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
     ---
     ```
 
-    The workflow returns four lists:
+    The workflow returns five lists:
 
     | List | Holds | What the main thread does |
     |---|---|---|
     | `ok` | receipts for files written and checked | assemble from these (step 13) |
     | `split` | ids from `ok` whose worker suspected the stub is too coarse | surface to the PM as re-planning candidates — the file is good; splitting it is a plan decision |
+    | `terms` | ids from `ok` with the domain terms their worker could not resolve against the glossary | ask as one numbered round; record settled terms in the glossary and fix the wording in the affected stories |
     | `unresolved` | stubs a worker could not expand, with the reason | fix the stub with the PM |
     | `failed` | stubs whose worker failed, or whose file does not match the stub, with the field that differs | read the reason; fix the stub or the file |
 
@@ -339,9 +351,35 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 
 14. **[assemble] Report results**
     - Stories created vs updated, epic count (0 if flat), priority distribution, total effort estimate, duration.
-    - For seed, build the report from the workflow's result (not by re-reading the bodies): the `split` list the PM should revisit, and anything still `unresolved` or `failed`.
+    - For seed, build the report from the workflow's result (not by re-reading the bodies): the `split` list the PM should revisit, the `terms` questions to ask as a round (see Domain terms), and anything still `unresolved` or `failed`.
     - Which stories carry prototype references.
     - Next steps: render/refresh the story map (`story-map`), review with engineering, load to tracker.
+
+## Domain terms
+
+**A story is written in the glossary's words.** The story is where a domain term is first chosen,
+so this is the place to catch drift; a later phase (a spec, a build) finds it one step too late.
+
+Before writing any story text (Mode 1, Mode 2, Mode 3, or the Mode 4 plan), compare the story's
+domain terms with `product/glossary.md`:
+
+- **A word used in a sense the glossary contradicts** → ask which is meant, quoting the glossary.
+- **A vague or overloaded word** ("account", "user", "team") → propose the precise glossary term.
+- **A concept the glossary lacks** → propose a definition.
+
+Where a boundary is unclear, test it with a concrete edge case ("does a mentor with no team count
+as a member?"). These questions go in **round 1**: every later question is asked in their words.
+
+**Record a term the moment it is settled.** Edit `product/glossary.md` then, not at the end, in the
+table and voice of its section. A glossary entry gives the domain meaning only, never the table,
+column, function or cookie that implements it.
+
+No `product/glossary.md` → skip the check and say so once in the report. Creating a glossary is
+`framework-setup`'s job.
+
+In seed, the `story-writer` workers cannot ask. They report the terms they could not resolve in
+`glossary_flags`, the workflow collects them in its `terms` list, and the main thread asks them as
+a round after the run. Workers never edit the glossary: one file, many parallel writers.
 
 ## Acceptance Criteria Format
 
@@ -440,6 +478,7 @@ vocabulary — a story is in exactly one of these states, wherever it is being r
 Before finalizing any story:
 - [ ] Story follows "As a... I want... So that..." format
 - [ ] Persona is general (not specific stakeholder name)
+- [ ] Domain terms match `product/glossary.md`; any settled during the interview are recorded there
 - [ ] Benefit is clear and measurable
 - [ ] All AC use Given-When-Then format
 - [ ] Happy path covered
