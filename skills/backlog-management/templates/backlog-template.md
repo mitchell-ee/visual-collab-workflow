@@ -29,7 +29,7 @@ here; they live in one place each:
 | `Pri` | [`story-management/reference/priority-scale.md`](../../story-management/reference/priority-scale.md) — P0–P3, the MoSCoW mapping, and the story-map swim lanes |
 | `Size` | [`story-management`](../../story-management/SKILL.md) — XS–XL sizing guidelines |
 | `Assignee` | [`story-management`](../../story-management/SKILL.md) — `ai` \| `human` \| `either`; a *constraint* on who can do the work, not a preference |
-| `Status` | [`story-management`](../../story-management/SKILL.md) — Draft \| Ready \| In Progress \| Built \| Done |
+| `Status` | [`story-management`](../../story-management/SKILL.md) — Draft \| Ready \| In Progress \| Built \| Done. The status word alone: closing notes, dates and PR links go in the story file |
 
 ---
 

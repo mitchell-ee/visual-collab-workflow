@@ -13,6 +13,8 @@ This skill is **non-destructive and idempotent**. It never overwrites existing f
 The conventions and scaffold templates ship with the plugin (see `<plugin>` in "Procedure" below):
 - `<plugin>/skills/setup/templates/claude-md-block.md` — the delimited workflow-conventions block to add to `CLAUDE.md`.
 - `<plugin>/skills/setup/templates/product-README.md` — the `product/` scaffold README.
+- `<plugin>/skills/setup/scripts/validate.py` — the §7.3 data checks, copied into the project as
+  `.ee-pm/validate.py` so the project can run them in CI.
 
 ## When to use
 
@@ -66,6 +68,7 @@ Build a plan from the detection results and **print it to the PM before writing 
   - Missing → plan to create it with the conventions block (`<plugin>/skills/setup/templates/claude-md-block.md`).
   - Exists, already contains a `<!-- BEGIN ee-pm` marker → **skip** the block itself (idempotent). Mention it's already installed, and — if §1 found a version gap — that migrations are pending in §7.
   - Exists, no block → plan to **append** the conventions block. Show the PM the exact block that will be appended (it's delimited by `<!-- BEGIN ee-pm v{version} -->` / `<!-- END ee-pm -->`, so it can be found and removed later). Never modify their existing content.
+- **`.ee-pm/validate.py`:** missing → **create**; present but different from `<plugin>/skills/setup/scripts/validate.py` → **refresh**. The plugin owns this file, so refreshing it overwrites any local edits; say so if the two differ.
 - **Pending migrations** (if §1 found a version gap) → list them and note they'll be dry-run first in §7. Never automatic.
 
 If everything is already in place, say so and stop — there's nothing to do.
@@ -90,6 +93,8 @@ On approval, perform exactly the planned actions:
   `<plugin>/.claude-plugin/plugin.json` (e.g. `<!-- BEGIN ee-pm v0.7.0 -->`). A block written without a
   version is indistinguishable from a pre-0.6.0 project and will re-run every migration on the
   next setup.
+
+- Copy `<plugin>/skills/setup/scripts/validate.py` to `<root>/.ee-pm/validate.py` (`mkdir -p <root>/.ee-pm` first). The plugin owns this file, so `setup` overwrites it: the copy must match the version the project is stamped at.
 
 Never use a destructive write on an existing file. Appending to `CLAUDE.md` means adding to the end, preserving everything above.
 
@@ -137,7 +142,9 @@ first time has nothing to migrate.
 
 #### 7.1 Read the project's version
 
-From the `CLAUDE.md` block marker: `<!-- BEGIN ee-pm v{X.Y.Z} -->`.
+From the `CLAUDE.md` block marker: `<!-- BEGIN ee-pm v{X.Y.Z} -->`, or from 0.11.0 on
+`<!-- BEGIN ee-pm v{X.Y.Z} validated {YYYY-MM-DD} -->`. The `validated` date is not part of the
+version.
 
 - **Marker carries a version** → that's the project's version.
 - **Marker has no version** (`<!-- BEGIN ee-pm -->`, written before this convention) → treat the
@@ -222,7 +229,19 @@ trusts it. A marker stamped over invalid data is worse than no marker: the entry
 nothing prompts, and the corruption is invisible. A migration set that is incomplete — or a
 migration the PM declined — must not be able to certify a project as current.
 
-**Run these checks before stamping.** They inspect the data, not the migration log:
+**Run the checks before stamping**, with the script, from `<root>`:
+
+```
+python3 .ee-pm/validate.py --text
+```
+
+It prints one line per check — `PASS`, `FAIL` or `skip` — with each failing file and its problem,
+and exits non-zero if any check fails. Without `--text` it prints the same verdicts as JSON. Run
+the script rather than checking by eye: it inspects the data the same way every time, and every
+check runs. The table below says what each check means; the script is what decides.
+
+If `python3` is not available, say so and stop without stamping. Do not fall back to checking by
+hand: a stamp claims the checks ran.
 
 | Check | Passes when |
 |---|---|
@@ -237,7 +256,7 @@ migration the PM declined — must not be able to certify a project as current.
 | Index/frontmatter agreement | for every `backlog.md` row, `Type`/`Pri`/`Size`/`Assignee`/`Status` match the story file's frontmatter. **The story file is authoritative**; a divergence means the row is stale |
 | Field duplication | no story restates `id`/`priority`/`status`/`type`/`size`/`iteration` as a `**Field**:` prose header *below* its frontmatter. A second copy is the one that rots |
 | One backlog | no second backlog file (`product/research-backlog.md` or similar). Research is `type: spike` in the single backlog |
-| Backlog holds no detail | no `backlog.md` row carries acceptance criteria or a prose description block. The template says *"full story details live in the story files"*; a self-contained item in the index is a story that was never written |
+| Backlog holds no detail | no `backlog.md` row carries acceptance criteria or a prose description block, and no Status cell holds more than the status word. The template says *"full story details live in the story files"*; a self-contained item in the index is a story that was never written |
 | Assumption frontmatter | every `product/assumptions/assumption-*.md` starts with `---` and carries its metadata as frontmatter, not `**Field**:` prose headers. Two skills machine-read these files from 0.9.0 on |
 | Assumption parent solution | every assumption has a non-empty `solution:` naming a real `SOL-{NNNN}`. An assumption with no parent renders on **no** assumption map and is silently lost — this is the check that catches it |
 | Assumption type vocabulary | every assumption `type:` is one of `desirability`/`viability`/`feasibility`/`usability`/`ethical`, lowercase. `type:` drives sticky colour, so an unrecognised value renders wrong rather than failing loudly |
@@ -259,14 +278,19 @@ story is really an assumption, or which solution owns a parentless assumption, i
 is why `0.8.0-story-frontmatter.md` and `0.9.0-assumption-frontmatter.md` exist. A check that
 fails for a judgment reason is a **stop**, not a defect to work around.
 
-Skip a check when the project has none of that artifact type — a project with no boards has no
-sidecars to validate. Skipping is not failing.
+The script reports `skip` when the project has none of that artifact type — a project with no
+boards has no sidecars to validate. Skipping is not failing. Checks the script marks
+`(needs the PM)` fail for a judgment reason: walk those with the PM rather than fixing them
+yourself.
 
-**All checks pass** → update the marker to the plugin's current version:
+**No check fails** → update the marker to the plugin's current version and today's date:
 
 ```
-<!-- BEGIN ee-pm v{plugin version} -->
+<!-- BEGIN ee-pm v{plugin version} validated {YYYY-MM-DD} -->
 ```
+
+The date records that this stamp was made on a passing run of the checks. A marker with no
+`validated` date was stamped before 0.11.0, when the checks were done by eye.
 
 **Any check fails, or the PM declined a migration that had real work to do** → **leave the marker
 untouched.** Tell them exactly what is still wrong, file by file, and that the project remains on
@@ -298,11 +322,12 @@ Summarize what was created, appended, or skipped. Then tell the PM the next step
 1. **Restart if the MCP was newly registered** — if §5 wrote `.mcp.json` this run, restart the session first (see §6.5) before any board work.
 2. **Connect Miro** — see `<plugin>/docs/miro-setup.md`. The board workers reach the official hosted Miro MCP via the `miro-official` server registered in §5 (`<root>/.mcp.json`). Authorize Miro via `/mcp` → Authenticate `miro-official` in the main session, then (if just added) **exit and restart `claude` once** so the grant loads (see §6); background runs reuse the grant. This single OAuth grant covers boards **and** connectors — there is no second credential to configure. If §5 was skipped, the workers can't reach Miro until you re-run `/ee-pm:setup` and register the MCP.
 3. **Point at a design system if the project has one** — record its rules path in `CLAUDE.md` so the prototyping skills reference it instead of improvising UI. Optional; skip if there isn't one.
-4. **Establish product context** — run `/ee-pm:framework-setup` once.
-5. **Start an iteration** — run `/ee-pm:iteration-setup` per iteration.
+4. **Run the checks in CI (recommended)** — add a step that runs `python3 .ee-pm/validate.py --text` on every pull request. The checks otherwise run only when `setup` does, and data drifts between upgrades. The script needs nothing but Python 3, and exits non-zero when a check fails.
+5. **Establish product context** — run `/ee-pm:framework-setup` once.
+6. **Start an iteration** — run `/ee-pm:iteration-setup` per iteration.
 
 ## Notes
 
-- This skill writes only into the user's project — `product/`, `CLAUDE.md`, and (per §5, only with consent) `.mcp.json`. It never writes into the plugin's own directory.
+- This skill writes only into the user's project — `product/`, `CLAUDE.md`, `.ee-pm/validate.py`, and (per §5, only with consent) `.mcp.json`. It never writes into the plugin's own directory.
 - Re-running is safe: a second run detects the installed block, the existing scaffold, and the §5 `miro-official` registration, and skips rather than overwriting.
-- To uninstall: delete the block between the `<!-- BEGIN ee-pm` marker (it carries a version, e.g. `<!-- BEGIN ee-pm v0.7.0 -->`) and `<!-- END ee-pm -->` in `CLAUDE.md`, and remove the `miro-official` key from `.mcp.json`.
+- To uninstall: delete the block between the `<!-- BEGIN ee-pm` marker (it carries a version, e.g. `<!-- BEGIN ee-pm v0.7.0 -->`) and `<!-- END ee-pm -->` in `CLAUDE.md`, remove the `miro-official` key from `.mcp.json`, and delete `.ee-pm/`.
