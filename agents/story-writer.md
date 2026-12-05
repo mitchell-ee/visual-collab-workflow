@@ -89,6 +89,7 @@ On `failed` the worker returns the failure mode in `notes` and leaves the repo u
 
 - **No breakdown planning.** Deciding how many stories exist, the split rationale, numbering, and the epic-or-flat decision all happen in the main thread's plan phase. This worker receives a settled stub.
 - **No glossary edits.** Terms the worker cannot resolve go in `glossary_flags`; settling them is the PM's call, in the main thread. Parallel workers editing one glossary would also overwrite each other.
+- **No commit.** The main thread commits the whole seed as one draft batch after the run (`story-management` step 13a), so a worker's file is never committed on its own.
 - **No index, no backlog.** Assembling `stories-index.md` and updating `product/backlog.md` are the main thread's assemble phase — one writer touching those shared files, not N workers racing on them.
 - **No splitting or merging.** One stub → one story. Coarse-stub re-planning goes back to the caller via `split_suspected`.
 - **No PM-facing approval steps.** Workers are non-interactive. The plan was approved before fan-out; anything ambiguous comes back as `precondition-unresolved`.

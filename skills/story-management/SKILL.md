@@ -80,6 +80,10 @@ questions (see Domain terms below) go in round 1.
 9. **Update Backlog**
    Add story to `product/backlog.md`
 
+10. **Commit the draft, then hand it to the PM**
+    Commit the story file and the backlog change as `docs(story): draft STORY-{NNNN}` (see
+    Committing the draft), before the PM reads or edits it.
+
 ### Mode 2: Refine Existing Story
 
 Improve an existing story's clarity, scope, or structure.
@@ -349,6 +353,12 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
       Every value comes from the story's frontmatter; the story file is authoritative if they
       ever disagree.
 
+13a. **[assemble] Commit the draft batch**
+    One commit for the whole seed, before the PM reviews any story: every `ok` story file,
+    `_seed-plan.md`, `stories-index.md`, the backlog rows, and any glossary entries step 8a
+    recorded. Message `docs(story): draft STORY-{first}..STORY-{last}` (see Committing the draft).
+    A re-run for fixed stubs commits its own batch the same way.
+
 14. **[assemble] Report results**
     - Stories created vs updated, epic count (0 if flat), priority distribution, total effort estimate, duration.
     - For seed, build the report from the workflow's result (not by re-reading the bodies): the `split` list the PM should revisit, the `terms` questions to ask as a round (see Domain terms), and anything still `unresolved` or `failed`.
@@ -380,6 +390,28 @@ No `product/glossary.md` → skip the check and say so once in the report. Creat
 In seed, the `story-writer` workers cannot ask. They report the terms they could not resolve in
 `glossary_flags`, the workflow collects them in its `terms` list, and the main thread asks them as
 a round after the run. Workers never edit the glossary: one file, many parallel writers.
+
+## Committing the draft
+
+**A story written by the AI is committed as written, before the PM revises it.** The PM's edits
+to a draft are the most direct evidence of where the writer falls short, and they are what an
+eval of story quality learns from. When the draft and the revisions land in one commit, that
+evidence is gone. So the draft gets its own commit, and the PM's revisions land in later ones.
+
+- **Commit only the files the skill wrote**, by path: `git commit -m "<message>" -- <paths>`
+  (after `git add` for new files). Never `git add -A` or `git commit -a`: the PM's unrelated
+  changes stay out of the draft commit.
+- **Check those paths first.** If one already had uncommitted changes before this run (most likely
+  `product/backlog.md`), those changes would ride along in the draft commit. Say which file, and
+  ask whether to commit it anyway or leave that file out of the commit.
+- **Messages:** `docs(story): draft STORY-{NNNN}` for one story,
+  `docs(story): draft STORY-{first}..STORY-{last}` for a seed batch. Follow the project's own
+  commit conventions where they add to this (a trailer, a ticket reference).
+- **Commit, never push.** Pushing and opening a pull request are the PM's calls.
+- **Not a git repository** → skip the commit and say so in the report. Nothing else changes.
+
+Mode 2 and Mode 3 revise an existing story, so they do not commit a draft; their edits are the
+revision.
 
 ## Acceptance Criteria Format
 
@@ -488,6 +520,7 @@ Before finalizing any story:
 - [ ] Priority assigned with justification
 - [ ] Size estimate provided
 - [ ] Backlog updated (for new stories)
+- [ ] New stories committed as a draft before the PM revised them (or the report says why not)
 - [ ] Traceability to solution + opportunity + source theme (+ story-map activity once a map exists)
 
 For batch runs (Mode 4), additionally:
