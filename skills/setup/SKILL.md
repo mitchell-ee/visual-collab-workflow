@@ -8,7 +8,7 @@ category: product-management
 
 Prepares the current project to use the EE PM Workflow. It creates the `product/` artifact scaffold and adds the workflow conventions to the project's `CLAUDE.md`.
 
-This skill is **non-destructive and idempotent**. It never overwrites existing files or existing `CLAUDE.md` content, and it is safe to run more than once or in a repo that already has its own `CLAUDE.md` and directories. It always reports what it will do and asks for confirmation before writing anything.
+This skill is **non-destructive and idempotent**. It never overwrites existing files or `CLAUDE.md` content outside its own block. Two things the plugin owns are refreshed: `.ee-pm/validate.py`, and the text between the `<!-- BEGIN ee-pm` and `<!-- END ee-pm -->` markers (§4), and it is safe to run more than once or in a repo that already has its own `CLAUDE.md` and directories. It always reports what it will do and asks for confirmation before writing anything.
 
 The conventions and scaffold templates ship with the plugin (see `<plugin>` in "Procedure" below):
 - `<plugin>/skills/setup/templates/claude-md-block.md` — the delimited workflow-conventions block to add to `CLAUDE.md`.
@@ -66,7 +66,8 @@ Build a plan from the detection results and **print it to the PM before writing 
 - **Legacy `product/context/`** (if detected in §1) → **ask first**, never automatic. See §7.
 - **`CLAUDE.md`:**
   - Missing → plan to create it with the conventions block (`<plugin>/skills/setup/templates/claude-md-block.md`).
-  - Exists, already contains a `<!-- BEGIN ee-pm` marker → **skip** the block itself (idempotent). Mention it's already installed, and — if §1 found a version gap — that migrations are pending in §7.
+  - Exists, already contains the block, and the text between the markers matches the current template (ignoring the marker line itself) → **skip** the block. Mention it's already installed, and — if §1 found a version gap — that migrations are pending in §7.
+  - Exists, already contains the block, and its text differs from the current template → plan to **replace the block**. Show the PM the diff between the installed block and the template. If the installed block holds text the template never had (a project added notes inside the markers), list that text and say it will be lost; offer to move it below the block first. Never touch anything outside the markers.
   - Exists, no block → plan to **append** the conventions block. Show the PM the exact block that will be appended (it's delimited by `<!-- BEGIN ee-pm v{version} -->` / `<!-- END ee-pm -->`, so it can be found and removed later). Never modify their existing content.
 - **`.ee-pm/validate.py`:** missing → **create**; present but different from `<plugin>/skills/setup/scripts/validate.py` → **refresh**. The plugin owns this file, so refreshing it overwrites any local edits; say so if the two differ.
 - **Pending migrations** (if §1 found a version gap) → list them and note they'll be dry-run first in §7. Never automatic.
@@ -86,9 +87,10 @@ On approval, perform exactly the planned actions:
 - For `CLAUDE.md`:
   - Create from the template block if missing.
   - Append the template block (with a blank line before it) if the file exists without the block.
-  - Do nothing if the block is already present — **except** to stamp its version marker in §7.3.
+  - Block present and planned for replacement → replace everything from the `<!-- BEGIN ee-pm` line through `<!-- END ee-pm -->` with the template. Keep the installed marker's version for now: §7.3 restamps after the checks pass, so a replaced block never claims a version its data has not reached.
+  - Block present and matching → leave it; only §7.3 touches its marker.
 
-  **Stamp the version when writing the block.** `<plugin>/skills/setup/templates/claude-md-block.md` opens with
+  **Stamp the version when writing a new block.** (A replaced block keeps its installed marker line, as above.) `<plugin>/skills/setup/templates/claude-md-block.md` opens with
   `<!-- BEGIN ee-pm v{{VERSION}} -->`; replace `{{VERSION}}` with the `version` from
   `<plugin>/.claude-plugin/plugin.json` (e.g. `<!-- BEGIN ee-pm v0.7.0 -->`). A block written without a
   version is indistinguishable from a pre-0.6.0 project and will re-run every migration on the
@@ -321,7 +323,7 @@ Summarize what was created, appended, or skipped. Then tell the PM the next step
 
 1. **Restart if the MCP was newly registered** — if §5 wrote `.mcp.json` this run, restart the session first (see §6.5) before any board work.
 2. **Connect Miro** — see `<plugin>/docs/miro-setup.md`. The board workers reach the official hosted Miro MCP via the `miro-official` server registered in §5 (`<root>/.mcp.json`). Authorize Miro via `/mcp` → Authenticate `miro-official` in the main session, then (if just added) **exit and restart `claude` once** so the grant loads (see §6); background runs reuse the grant. This single OAuth grant covers boards **and** connectors — there is no second credential to configure. If §5 was skipped, the workers can't reach Miro until you re-run `/ee-pm:setup` and register the MCP.
-3. **Point at a design system if the project has one** — record its rules path in `CLAUDE.md` so the prototyping skills reference it instead of improvising UI. Optional; skip if there isn't one.
+3. **Point at a design system if the project has one** — record its rules path in `CLAUDE.md`, **outside** the ee-pm block (setup rewrites the block on upgrade), so the prototyping skills reference it instead of improvising UI. Optional; skip if there isn't one.
 4. **Run the checks in CI (recommended)** — add a step that runs `python3 .ee-pm/validate.py --text` on every pull request. The checks otherwise run only when `setup` does, and data drifts between upgrades. The script needs nothing but Python 3, and exits non-zero when a check fails.
 5. **Establish product context** — run `/ee-pm:framework-setup` once.
 6. **Start an iteration** — run `/ee-pm:iteration-setup` per iteration.
