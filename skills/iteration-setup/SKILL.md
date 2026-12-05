@@ -87,7 +87,9 @@ product/iterations/{slug}/
 
 ### 5. Conduct the PM iteration-planning interview
 
-Use the `interview-management` skill to run a short interview capturing:
+Ask in numbered rounds, as `${CLAUDE_PLUGIN_ROOT}/reference/asking-the-pm.md` describes. First
+look up what the repo already says (the chosen opportunity's file, the OST outcome above it, any
+seed iteration's README) and put a recommendation on each question from it. The interview covers:
 
 1. **Chosen opportunity** — which OST opportunity is being pursued (copy from `--opportunity` if passed).
 2. **Iteration goal** — what outcome claim this iteration makes.
@@ -95,6 +97,8 @@ Use the `interview-management` skill to run a short interview capturing:
 4. **User journeys** — which standalone end-to-end flows this iteration covers. One iteration may have 1..N journeys (they may share stories but get separate story maps). Capture a slug for each (e.g. `courier-pickup-verification`, `eater-pin-confirmation`). Default: one journey, slug echoes the iteration slug.
 5. **Success criterion** — how the team knows the iteration is done.
 6. **Known constraints** — time, dependencies, blockers.
+
+Write the README only after the PM confirms a summary of the answers.
 
 ### 6. Write the iteration README
 
@@ -146,7 +150,7 @@ Append a one-line entry to `product/iterations/README.md`:
 
 - `framework-setup` — run once per scenario to populate `product/` before the first iteration.
 - `opportunity-tree` (analyze mode) — typically runs **before** `iteration-setup`, returning the chosen opportunity.
-- `interview-management` — used inside this skill for the iteration-planning interview, and separately for user interviews during discovery.
+- `interview-management` — user interviews during discovery. The iteration-planning interview with the PM is this skill's own (step 5).
 - `discovery-synthesis` — next skill invoked after interviews are in place. Produces dual output: enrichment into the iteration's `synthesis.md`, and candidate opportunities into the OST `inbox/`.
 
 ## Quality checklist

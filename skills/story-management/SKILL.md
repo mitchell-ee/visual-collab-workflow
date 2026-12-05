@@ -17,6 +17,11 @@ Create, refine, and enhance user stories with comprehensive acceptance criteria 
 
 ## Modes
 
+**Questions to the PM follow `${CLAUDE_PLUGIN_ROOT}/reference/asking-the-pm.md`** in every mode:
+look up what the repo answers, ask the rest in numbered rounds with a recommendation on each, and
+write only after the PM confirms a summary. Mode 4's breakdown approval (step 8b) is a gate, not
+an interview, and stays a single approve / edit / reject.
+
 ### Mode 1: Write New Story
 
 Create a new user story from scratch or from a feature description.
@@ -28,13 +33,12 @@ Create a new user story from scratch or from a feature description.
    New story = highest + 1 (see [reference/story-numbering.md](reference/story-numbering.md))
 
 2. **Identify Iteration**
-   - Ask which iteration this story belongs to
-   - Or use the most recent iteration in `product/iterations/`
+   - Recommend the most recent iteration in `product/iterations/`
 
 3. **Select Template**
-   Ask user preference:
    - **LLM Developer**: Streamlined, high-level AC
    - **Human Developer**: Detailed, explicit requirements
+   - Recommend whichever the iteration's existing stories use
 
 4. **Gather Story Details**
    - Who is the user? (Use general personas from `product/personas/*.md`)
@@ -91,7 +95,8 @@ Improve an existing story's clarity, scope, or structure.
    - Scope too large (should split)?
 
 4. **Propose Changes**
-   Present specific improvements before making changes
+   Present the improvements as a numbered round before making changes: one question per change,
+   each recommending the new wording, so the PM can accept or reject each by number
 
 5. **Apply Refinements**
    - Clarify language
@@ -121,7 +126,9 @@ Add or improve acceptance criteria for an existing story.
    - Non-functional requirements
 
 3. **Generate Additional AC**
-   Use Given-When-Then format:
+   Where a gap's expected behaviour is a product decision the story and its sources do not settle
+   (what an error says, whether an edge case is allowed at all), ask it in a numbered round rather
+   than inventing an answer. Use Given-When-Then format:
    ```
    **Scenario: [Name]**
    - **Given** [precondition]
@@ -169,7 +176,7 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
 
 3. **Determine sources**
    - If the invocation names sources ("create stories from the solution brief and synthesis", "finalize stories against the converged map"), use them.
-   - Otherwise ask the user which to use (AskUserQuestion), offering the candidates that exist for the iteration:
+   - Otherwise recommend the candidates that exist for the iteration, in the step 3–5 round below:
      - Chosen solution: `product/opportunity-solution-tree/solutions/solution-{NNNN}-{slug}.md`
      - `product/iterations/{slug}/synthesis.md`
      - Linked OST opportunity (for traceability)
@@ -178,20 +185,24 @@ The phase tags below (**[plan]** / **[fan-out]** / **[assemble]**) apply to the 
      - Any ambient docs the user points at
    - **Do not require a converged map or prototypes.** When they're absent (early seed), proceed from the brief + synthesis. When present (late finalize), use them to refine, to attach `prototype_refs`, **and to create new stories for flows the prototype surfaced that no story covers** (see step 7a). A prototype's handoff README / CD-notes are a first-class story source — like synthesis, they can mint new stories, not just refine existing ones.
 
-4. **Select story template** (AskUserQuestion)
+4. **Select story template** (same round as step 3)
 
    | Template | Description |
    |----------|-------------|
    | LLM Developer | Streamlined stories with high-level acceptance criteria. Best for LLM-assisted development. |
    | Human Developer | Detailed stories with explicit UI components, data requirements, and implementation guidance. |
 
-5. **Select granularity** (AskUserQuestion)
+5. **Select granularity** (same round as step 3)
 
    | Granularity | Description |
    |-------------|-------------|
    | Fine | More, smaller stories. Each screen element, interaction, or discrete capability becomes a separate story. |
    | Standard | Balanced approach. Logical user-facing capabilities become stories. |
    | Coarse | Fewer, larger stories. Related functionality grouped together. |
+
+   Steps 3–5 do not depend on each other, so ask whichever are still open as **one numbered
+   round**, each with a recommendation: the sources that exist, the template the iteration's
+   stories already use, `standard` granularity unless the sources argue otherwise.
 
 6. **Determine story numbering**
    ```bash

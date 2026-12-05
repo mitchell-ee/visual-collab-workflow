@@ -83,6 +83,8 @@ This repo is a **Claude Code plugin** (`ee-pm`). Skills install namespaced as `/
 skills/            router skills + capability skills (incl. setup)
 agents/            worker agents (+ README with the architecture detail)
 workflows/         Claude Code workflows for the seed fan-outs (seed-stories, seed-ost)
+reference/         guidance shared by several skills (asking-the-pm.md: interviews in numbered rounds)
+tests/             repo checks, run by .github/workflows (validate.py matches setup §7.3)
 docs/
 ├── miro-setup.md           connect the hosted Miro MCP
 └── adding-a-board-type.md  extend the workflow with a new Miro artifact

@@ -184,8 +184,8 @@ standard product-management formats).
 
 ## Notes
 
-- This is an interactive process - ask one question at a time
-- Build on the PM's answers with follow-up questions to get depth
+- This is an interactive process. Ask in numbered rounds (`${CLAUDE_PLUGIN_ROOT}/reference/asking-the-pm.md`): look up what the repo already says (README, existing docs, any `product/` files), then ask each round's questions with a recommendation drawn from it
+- Build on the PM's answers: each round's answers open the follow-up questions for the next
 - Keep the PM's domain expertise in mind - trust their judgment
 - Use examples from their responses in the final files
 - Don't rush - better to get rich context than complete quickly

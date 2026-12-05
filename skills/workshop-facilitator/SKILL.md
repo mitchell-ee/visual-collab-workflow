@@ -120,7 +120,7 @@ A typical live workshop touches one or more of these segments:
 5. **Respect the seed/live boundary.** Do not run `framework-setup` or `interview-management` during a seeded iteration unless the user explicitly asks.
 6. **Story extraction happens after the story-map↔prototype loop has converged,** not directly off synthesis. Inputs: chosen solution + converged story map + prototype artifacts.
 7. **OST contribution is routed through inbox,** not direct writes from synthesis. The PM promotes inbox candidates via `opportunity-tree promote-from-inbox`.
-8. **Preconditions are caller-passed.** Iteration slug, seed source (if seeded), board IDs, scope, and any human-in-the-loop choices must be resolved before following this skill. If a required precondition is missing, ask the PM the specific question rather than guessing defaults.
+8. **Preconditions are caller-passed.** Iteration slug, seed source (if seeded), board IDs, scope, and any human-in-the-loop choices must be resolved before following this skill. If a required precondition is missing, look it up if the repo or a board can answer it; otherwise ask the PM, never guess a default. Ask every missing one at once, as a numbered round with a recommendation on each (`${CLAUDE_PLUGIN_ROOT}/reference/asking-the-pm.md`).
 9. **Heavy units delegate to worker agents, backgrounded.** Board builds, absorb reads, and long-thread digests run as backgrounded worker subagents. Synthesis is delegated by handing off to `discovery`, not by spawning a worker here. The main thread's context stays thin — only routing, precondition checks, and worker-result relays.
 
 ## Handoff payload

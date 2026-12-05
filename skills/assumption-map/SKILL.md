@@ -360,7 +360,10 @@ Reference: `${CLAUDE_PLUGIN_ROOT}/skills/assumption-map/reference/interpret-assu
 
 ## Open questions for the PM before building
 
-Before creating an assumption map for the first time on a given solution:
+Before creating an assumption map for the first time on a given solution, ask these as one
+numbered round (`${CLAUDE_PLUGIN_ROOT}/reference/asking-the-pm.md`), recommending the default each
+names. Look up what the repo settles first: the solution file, and whether any existing assumption
+already uses `type: ethical`.
 
 1. **Scope.** Is this a per-solution map (one map for SOL-0009) or a per-iteration roll-up (one map covering every assumption surfaced during this iteration)? Default: per-solution.
 2. **Pre-populate from solution markdown?** Some teams write 5–10 candidate assumptions inline in the solution-shape doc; the skill can seed the map from those if `solution-shape.md` follows the convention (TBD; not currently used in this repo).
