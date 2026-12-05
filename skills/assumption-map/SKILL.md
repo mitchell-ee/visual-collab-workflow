@@ -90,7 +90,6 @@ result: Pending | Confirmed | Rejected | Inconclusive
 # optional — where this assumption renders on the iteration's story map.
 # Absent means it lives on the assumption map only, which is the normal case.
 # relates_to: STORY-{NNNN} | ACTIVITY-{NNNN}
-# surfaced_on: story-map | assumption-map | synthesis
 ---
 
 # Assumption Test: {short title}
